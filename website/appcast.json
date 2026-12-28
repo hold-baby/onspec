@@ -1,5 +1,5 @@
 {
-  "version": "0.1.0",
+  "version": "0.1.1",
   "url": "https://hold-baby.github.io/onspec/download.html",
   "notes": {
     "zh": "屏幕录制授权反应更快，修复授权后欢迎窗一直停在「正在启动」的问题。升级后可能要重新授权一次。",
