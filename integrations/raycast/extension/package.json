@@ -1,0 +1,450 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "onspec",
+  "title": "Onspec",
+  "description": "Capture, measure and annotate your screen with Onspec without leaving the keyboard.",
+  "icon": "extension-icon.png",
+  "author": "onspec",
+  "license": "Apache-2.0",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Design Tools",
+    "Developer Tools"
+  ],
+  "commands": [
+    {
+      "name": "capture-area",
+      "title": "Capture Area",
+      "description": "Start an Onspec screenshot and select an area.",
+      "keywords": [
+        "onspec",
+        "screenshot",
+        "capture",
+        "截图",
+        "截屏",
+        "区域截图"
+      ],
+      "mode": "no-view"
+    },
+    {
+      "name": "capture-text",
+      "title": "Capture Text",
+      "description": "Select an area and copy the text in it (OCR).",
+      "keywords": [
+        "onspec",
+        "ocr",
+        "text",
+        "识别文字",
+        "文字识别",
+        "提取文字"
+      ],
+      "mode": "no-view"
+    },
+    {
+      "name": "capture-previous",
+      "title": "Capture Previous Area",
+      "description": "Capture the same area as the last screenshot again.",
+      "keywords": [
+        "onspec",
+        "screenshot",
+        "repeat",
+        "再截",
+        "重复截图",
+        "上次区域"
+      ],
+      "mode": "no-view"
+    },
+    {
+      "name": "capture-text-copy",
+      "title": "Capture Text and Copy",
+      "description": "Select an area and put the text in it straight on the clipboard (OCR).",
+      "keywords": [
+        "onspec",
+        "ocr",
+        "text",
+        "copy",
+        "识别并复制",
+        "文字识别",
+        "提取文字"
+      ],
+      "mode": "no-view"
+    },
+    {
+      "name": "quick-capture",
+      "title": "Quick Capture",
+      "description": "Save the display under the cursor straight to a file.",
+      "keywords": [
+        "onspec",
+        "screenshot",
+        "full screen",
+        "快速截图",
+        "整屏",
+        "全屏截图"
+      ],
+      "mode": "no-view"
+    },
+    {
+      "name": "tool-pointer",
+      "title": "Pointer",
+      "description": "Switch to the click-through pointer so your apps get the mouse back.",
+      "keywords": [
+        "onspec",
+        "pointer",
+        "click-through",
+        "指针",
+        "穿透"
+      ],
+      "mode": "no-view"
+    },
+    {
+      "name": "tool-vertical",
+      "title": "Vertical Guide",
+      "description": "Switch to the vertical guide tool, then click to place a guide.",
+      "keywords": [
+        "onspec",
+        "guide",
+        "vertical",
+        "竖线",
+        "放线",
+        "参考线"
+      ],
+      "mode": "no-view"
+    },
+    {
+      "name": "tool-horizontal",
+      "title": "Horizontal Guide",
+      "description": "Switch to the horizontal guide tool, then click to place a guide.",
+      "keywords": [
+        "onspec",
+        "guide",
+        "horizontal",
+        "横线",
+        "放线",
+        "参考线"
+      ],
+      "mode": "no-view"
+    },
+    {
+      "name": "tool-box",
+      "title": "Box Measure",
+      "description": "Switch to the box tool to measure width and height.",
+      "keywords": [
+        "onspec",
+        "box",
+        "measure",
+        "框选",
+        "测量框",
+        "尺寸"
+      ],
+      "mode": "no-view"
+    },
+    {
+      "name": "tool-measure",
+      "title": "Measure",
+      "description": "Switch to the measure tool to see distances to the nearest edges.",
+      "keywords": [
+        "onspec",
+        "measure",
+        "distance",
+        "测距",
+        "距离",
+        "间距"
+      ],
+      "mode": "no-view"
+    },
+    {
+      "name": "tool-annotate",
+      "title": "Annotate",
+      "description": "Switch to the annotate tool to draw on the screen.",
+      "keywords": [
+        "onspec",
+        "annotate",
+        "draw",
+        "标注",
+        "画",
+        "箭头"
+      ],
+      "mode": "no-view"
+    },
+    {
+      "name": "tool-overlay",
+      "title": "Design Overlay Tool",
+      "description": "Switch to the overlay tool to move and compare the design mockup.",
+      "keywords": [
+        "onspec",
+        "overlay",
+        "design",
+        "叠加工具",
+        "设计稿",
+        "对齐"
+      ],
+      "mode": "no-view"
+    },
+    {
+      "name": "toggle-edit",
+      "title": "Toggle Editing Tool",
+      "description": "Switch between the pointer and the last editing tool.",
+      "keywords": [
+        "onspec",
+        "edit",
+        "toggle",
+        "编辑工具",
+        "切换",
+        "指针"
+      ],
+      "mode": "no-view"
+    },
+    {
+      "name": "toggle-markup",
+      "title": "Show or Hide Guides",
+      "description": "Show or hide all guides, measurement boxes and annotations.",
+      "keywords": [
+        "onspec",
+        "guides",
+        "hide",
+        "show",
+        "参考线",
+        "显示",
+        "隐藏"
+      ],
+      "mode": "no-view"
+    },
+    {
+      "name": "toggle-design",
+      "title": "Show or Hide Design",
+      "description": "Show or hide the design mockup overlay.",
+      "keywords": [
+        "onspec",
+        "design",
+        "overlay",
+        "设计稿",
+        "显示",
+        "隐藏"
+      ],
+      "mode": "no-view"
+    },
+    {
+      "name": "cycle-grid",
+      "title": "Cycle Grid",
+      "description": "Switch to the next grid preset, including off.",
+      "keywords": [
+        "onspec",
+        "grid",
+        "网格",
+        "栅格"
+      ],
+      "mode": "no-view"
+    },
+    {
+      "name": "cycle-units",
+      "title": "Cycle Units",
+      "description": "Switch units: pt, px, mm.",
+      "keywords": [
+        "onspec",
+        "units",
+        "pt",
+        "px",
+        "mm",
+        "单位"
+      ],
+      "mode": "no-view"
+    },
+    {
+      "name": "cycle-length-scale",
+      "title": "Cycle Length Scale",
+      "description": "Switch the length scale: none, @2x, @3x, 75%, 50%.",
+      "keywords": [
+        "onspec",
+        "scale",
+        "zoom",
+        "长度缩放",
+        "缩放",
+        "倍率"
+      ],
+      "mode": "no-view"
+    },
+    {
+      "name": "toggle-magnifier",
+      "title": "Toggle Magnifier",
+      "description": "Turn the Onspec magnifier on or off.",
+      "keywords": [
+        "onspec",
+        "magnifier",
+        "loupe",
+        "zoom",
+        "放大镜"
+      ],
+      "mode": "no-view"
+    },
+    {
+      "name": "bind-window",
+      "title": "Attach Guides to Window",
+      "description": "Attach guides to the window under the cursor so they follow it; run again to detach.",
+      "keywords": [
+        "onspec",
+        "window",
+        "attach",
+        "贴到窗口",
+        "跟随窗口",
+        "参考线"
+      ],
+      "mode": "no-view"
+    },
+    {
+      "name": "place-guide",
+      "title": "Place Guide at Value",
+      "description": "Type an exact position to place a guide, or move the selected one.",
+      "keywords": [
+        "onspec",
+        "guide",
+        "position",
+        "数值放线",
+        "精确放线",
+        "放线"
+      ],
+      "mode": "no-view"
+    },
+    {
+      "name": "duplicate-guide",
+      "title": "Duplicate Guide",
+      "description": "Duplicate the selected guide at an offset.",
+      "keywords": [
+        "onspec",
+        "guide",
+        "duplicate",
+        "复制参考线",
+        "偏移",
+        "复制"
+      ],
+      "mode": "no-view"
+    },
+    {
+      "name": "split-guides",
+      "title": "Split Between Guides",
+      "description": "Place evenly spaced guides between two parallel guides.",
+      "keywords": [
+        "onspec",
+        "guide",
+        "split",
+        "等分",
+        "中线",
+        "均分"
+      ],
+      "mode": "no-view"
+    },
+    {
+      "name": "guide-sets",
+      "title": "Guide Sets",
+      "description": "Save, switch or delete named sets of guides.",
+      "keywords": [
+        "onspec",
+        "guide",
+        "sets",
+        "参考线方案",
+        "方案",
+        "保存"
+      ],
+      "mode": "no-view"
+    },
+    {
+      "name": "next-guide-set",
+      "title": "Next Guide Set",
+      "description": "Switch to the next saved set of guides.",
+      "keywords": [
+        "onspec",
+        "guide",
+        "next",
+        "下一个方案",
+        "切换方案"
+      ],
+      "mode": "no-view"
+    },
+    {
+      "name": "overlay-selected-image",
+      "title": "Overlay Selected Image",
+      "description": "Overlay the PNG or JPEG selected in Finder on the screen as a design mockup.",
+      "keywords": [
+        "onspec",
+        "overlay",
+        "design",
+        "finder",
+        "设计稿",
+        "叠加"
+      ],
+      "mode": "no-view"
+    },
+    {
+      "name": "overlay-clipboard-image",
+      "title": "Overlay Clipboard Image",
+      "description": "Overlay the image on the clipboard as the design mockup.",
+      "keywords": [
+        "onspec",
+        "overlay",
+        "clipboard",
+        "paste",
+        "粘贴设计稿",
+        "剪贴板",
+        "设计稿"
+      ],
+      "mode": "no-view"
+    },
+    {
+      "name": "open-settings",
+      "title": "Open Settings",
+      "description": "Open the Onspec settings window.",
+      "keywords": [
+        "onspec",
+        "settings",
+        "preferences",
+        "设置",
+        "快捷键"
+      ],
+      "mode": "no-view"
+    },
+    {
+      "name": "clear-all",
+      "title": "Clear All",
+      "description": "Clear all guides, boxes and annotations. Onspec asks first, and ⌘Z undoes it.",
+      "keywords": [
+        "onspec",
+        "clear",
+        "reset",
+        "清空",
+        "全部清除"
+      ],
+      "mode": "no-view"
+    },
+    {
+      "name": "quit-onspec",
+      "title": "Quit Onspec",
+      "description": "Quit Onspec. Guides and settings are saved.",
+      "keywords": [
+        "onspec",
+        "quit",
+        "退出"
+      ],
+      "mode": "no-view"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^1.104.25"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "22.19.17",
+    "@types/react": "19.0.10",
+    "eslint": "^10.13.0",
+    "prettier": "^3.9.10",
+    "typescript": "~6.0.3"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "typecheck": "tsc --noEmit",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}

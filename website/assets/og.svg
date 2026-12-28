@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" xml:lang="en" font-family="system-ui, -apple-system, 'Helvetica Neue', 'PingFang SC', Arial, sans-serif">
+  <defs>
+    <linearGradient id="x"><stop offset="0" stop-color="#000"/><stop offset=".1" stop-color="#fff"/><stop offset=".9" stop-color="#fff"/><stop offset="1" stop-color="#000"/></linearGradient>
+    <linearGradient id="y" x2="0" y2="1"><stop offset="0" stop-color="#e8e5e0"/><stop offset="1" stop-color="#e8e5e0" stop-opacity="0"/></linearGradient>
+    <mask id="m"><rect x="32" y="224" width="1136" height="473" fill="url(#x)"/></mask>
+    <mask id="top"><rect x="32" width="1136" height="225" fill="url(#x)"/></mask>
+    <radialGradient id="light" cx=".5" cy=".62" r=".62"><stop offset="0" stop-color="#f1eeea"/><stop offset="1" stop-color="#e8e5e0"/></radialGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#light)"/>
+  <g mask="url(#top)"><svg x="32" width="1136" height="225" viewBox="0 0 2160 2" preserveAspectRatio="none"><image href="pane-en.webp" width="2160" height="900"/></svg></g>
+  <rect width="1200" height="224" fill="url(#y)"/>
+  <image href="pane-en.webp" x="32" y="224" width="1136" height="473" mask="url(#m)"/>
+  <path d="M624 76.3 1852 293.1M351 350.2 1715 626.2M1260.5 117 950.8 559" transform="translate(32 224) scale(0.52593)" fill="none" stroke="#ff3b30" stroke-width="4" stroke-linecap="round"/>
+  <image href="favicon.svg" x="522" y="29" width="42" height="42"/>
+  <text x="576" y="59.5" font-size="29" font-weight="600" fill="#1a1917">Onspec</text>
+  <text x="600" y="144" font-size="62" font-weight="500" letter-spacing="-1.2" text-anchor="middle" fill="#1a1917">A clear ruler, laid over your screen.</text>
+  <text x="600" y="191" font-size="26" text-anchor="middle" fill="#5f5b55">A screen ruler for the Mac. Free and open source.</text>
+</svg>

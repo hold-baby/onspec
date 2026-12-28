@@ -1,0 +1,139 @@
+/* Onspec website — the pages around the home page: download, changelog, support, privacy, 404. Loaded after layout.css.
+ * One rule for all of them: a heading on the left, what it says on the right, and glass only for what you came to do. */
+
+/* lines of text pass behind the header here, so its ground is nearly solid */
+.top::before { background: color-mix(in srgb, var(--bg) 90%, transparent); }
+
+/* ---------- Top of the page ---------- */
+.page-head { padding: clamp(124px, 19vh, 210px) var(--side) clamp(28px, 5vh, 60px); }
+.page-head h1 { font-size: clamp(2.5rem, min(5.7vw, 10.4vh), 7rem); }
+.page-head p { max-width: 38em; margin: clamp(14px, 2.2vh, 26px) 0 0; color: var(--fg-muted); font-size: clamp(1.06rem, 1.35vw, 1.5rem); line-height: 1.6; }
+.page-head .fine { font-size: .94rem; }
+
+/* ---------- A part: heading, then text ---------- */
+.part { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.2fr); gap: 28px clamp(32px, 6vw, 120px); padding: clamp(44px, 8vh, 100px) var(--side); }
+.part.is-wide { grid-template-columns: minmax(0, 1fr); gap: clamp(28px, 5vh, 60px); }
+.part h2 { font-size: clamp(1.8rem, 2.9vw, 3.3rem); }
+.part h3 { margin: 0 0 12px; font-size: clamp(1.2rem, 1.5vw, 1.7rem); line-height: 1.3; }
+.text { max-width: 52em; font-size: clamp(1.02rem, 1.15vw, 1.25rem); line-height: 1.75; }
+.text > :last-child, .pair > div > :last-child { margin-bottom: 0; }
+.text strong, .slab strong { font-weight: 600; }
+.text .muted, .slab .muted { color: var(--fg-muted); }
+.text ul { padding: 0; list-style: none; }
+.text li { margin: 0; padding: 20px 0; border-top: 1px solid var(--hair); }
+.text li:first-child { padding-top: 0; border-top: 0; }
+.text li:last-child { padding-bottom: 0; }
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px clamp(28px, 4vw, 72px); }
+.pair > div { padding-top: 20px; border-top: 1px solid var(--hair-2); }
+.text > .pair { margin: 28px 0; }
+/* inline, so that a closing bracket after a key never drops to the next line on its own */
+:is(.text, .slab, .steps, .release, .asks) kbd { display: inline; padding: .1em .5em; }
+main > :last-child { padding-bottom: clamp(80px, 14vh, 170px); }
+
+/* a mark in the app's own shape: green, because it lines up */
+.here { display: inline-block; padding: 0 9px; border-radius: 6px; background: #17743a; color: #fff; font: 600 12px/24px var(--mono); letter-spacing: 0; vertical-align: middle; }
+.here[hidden] { display: none; }
+
+/* ---------- Download: the line for Terminal on the glass, the DMGs further down ---------- */
+.get { padding: 0 var(--side) clamp(28px, 5vh, 60px); }
+.get .slab { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 0; padding: 0; }
+.get .slab-head { display: flex; flex-wrap: wrap; gap: 4px 20px; align-items: baseline; justify-content: space-between; grid-column: 1 / -1; padding: clamp(18px, 1.8vw, 30px) clamp(22px, 3.2vw, 60px); border-bottom: 1px solid var(--hair); }
+.get .slab-head h2 { font-size: clamp(1.1rem, 1.4vw, 1.5rem); letter-spacing: -.02em; line-height: 1.4; }
+.get .slab-head p { margin: 0; color: var(--fg-muted); font-size: .94rem; }
+.get-line { grid-column: 1 / -1; min-width: 0; padding: clamp(28px, 4vw, 72px) clamp(22px, 3.2vw, 60px); }
+.get-line .install code { font-size: clamp(1rem, 1.5vw, 1.5rem); }
+.chip h3 { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+.slab-foot { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; border-top: 1px solid var(--hair); font-size: 1.02rem; line-height: 1.7; }
+.slab-foot > div { padding: clamp(20px, 2vw, 34px) clamp(22px, 3.2vw, 60px); }
+.slab-foot > div + div { border-left: 1px solid var(--hair); }
+.slab-foot :is(p, ul) { margin: 0; padding: 0; list-style: none; }
+.slab-foot h3 { margin: 0 0 6px; color: var(--fg-muted); font-size: .94rem; font-weight: 500; letter-spacing: 0; line-height: 1.6; }
+.get > .fine { max-width: 62em; margin: 34px 0 0; }
+.get > .fine + .fine { margin-top: 4px; }
+
+/* four steps along the ruler */
+.steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; padding: 40px 0 0; list-style: none; counter-reset: step; }
+.steps li { margin: 0; padding-right: clamp(18px, 2.4vw, 48px); font-size: clamp(1rem, 1.12vw, 1.2rem); line-height: 1.7; counter-increment: step; }
+.steps li::before { content: counter(step); display: block; margin-bottom: 18px; font-size: clamp(3.6rem, 7vw, 8rem); font-weight: 300; font-variant-numeric: lining-nums; letter-spacing: -.055em; line-height: .95; }
+
+/* ---------- Changelog ---------- */
+.marks { padding: 0 var(--side) clamp(20px, 4vh, 48px); }
+.marks ol { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; }
+.marks li { margin: 0; }
+.marks a { display: block; min-height: 44px; padding: 34px 8px 8px 0; color: var(--fg-muted); font-size: .84rem; line-height: 1.5; text-decoration: none; white-space: nowrap; }
+.marks strong { display: block; color: var(--fg); font-size: clamp(1rem, 1.25vw, 1.35rem); font-weight: 500; letter-spacing: -.02em; }
+.marks a:hover strong { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 5px; }
+.release { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.2fr); gap: 20px clamp(32px, 6vw, 120px); padding: clamp(40px, 7vh, 84px) 0; border-top: 1px solid var(--hair-2); scroll-margin-top: 40px; }
+.releases { padding: 0 var(--side); }
+.release-meta { position: sticky; top: 96px; align-self: start; color: var(--fg-muted); font-variant-numeric: tabular-nums; }
+.release-meta strong { display: block; color: var(--fg); font-size: clamp(2.8rem, 5.2vw, 6rem); font-weight: 300; font-variant-numeric: lining-nums; letter-spacing: -.05em; line-height: 1; }
+.release-meta time { display: block; margin-top: 12px; }
+.release > div + div { display: grid; grid-template-columns: 6.5em minmax(0, 1fr); gap: 0 24px; max-width: 62em; }
+.release h2 { grid-column: 1 / -1; margin-bottom: clamp(18px, 3vh, 34px); font-size: clamp(1.4rem, 1.9vw, 2.2rem); letter-spacing: -.025em; line-height: 1.3; }
+:lang(zh) .release h2 { letter-spacing: -.015em; line-height: 1.4; }
+.release h3 { margin: 0; padding: 18px 0 0; border-top: 1px solid var(--hair); color: var(--fg-muted); font-size: 1rem; font-weight: 500; letter-spacing: 0; line-height: 1.75; }
+.release ul { margin: 0; padding: 18px 0 30px; border-top: 1px solid var(--hair); list-style: none; font-size: 1.02rem; line-height: 1.75; }
+.release ul:last-child { padding-bottom: 0; }
+.release li + li { margin-top: .7em; }
+
+/* ---------- Support ---------- */
+.find { margin: clamp(24px, 4vh, 44px) 0 0; }
+.find input { width: min(100%, 30em); height: 56px; padding: 0 20px; border: 1px solid var(--hair-2); border-radius: 12px; background: var(--face); color: var(--fg); font: inherit; font-size: 1.05rem; }
+.find input::placeholder { color: var(--fg-muted); opacity: 1; }
+.find input:hover { border-color: var(--fg); }
+.help { padding: 0 var(--side) clamp(44px, 8vh, 100px); }
+.help .asks summary { min-height: 76px; }
+.help .asks summary::after { grid-row: 1; }
+.help .asks summary strong { font-size: clamp(1.12rem, 1.4vw, 1.6rem); line-height: 1.4; }
+.help .asks p + p { margin-top: -14px; }
+.help details[hidden] { display: none; }
+.none { margin: 0; padding: 28px 0; font-size: 1.05rem; }
+.contact { padding-inline: var(--side); }
+.contact .slab { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 0; padding: 0; }
+.contact .slab > div { padding: clamp(26px, 3vw, 56px) clamp(22px, 3.2vw, 60px); line-height: 1.75; }
+.contact .slab > div + div { border-left: 1px solid var(--hair); }
+.contact h2 { margin: 0 0 16px; font-size: clamp(1.5rem, 2.2vw, 2.6rem); }
+.contact .slab p:last-child { margin: 0; }
+.contact a { overflow-wrap: anywhere; }
+
+/* ---------- Privacy: the short version is the headline ---------- */
+.short p:not(.fine) { max-width: 30em; color: var(--fg); font-size: clamp(1.25rem, 2.1vw, 2.4rem); letter-spacing: -.015em; line-height: 1.5; text-wrap: balance; }
+.short + .part { padding-top: clamp(28px, 5vh, 60px); }
+
+/* ---------- 404 ---------- */
+.lost { display: grid; align-content: center; min-height: 100vh; min-height: 100svh; padding: 96px var(--side) 48px; }
+main > .lost:last-child { padding-bottom: 48px; }
+.lost .num { margin: 0 0 clamp(20px, 4vh, 44px); font-size: clamp(6rem, min(20vw, 34vh), 22rem); font-weight: 300; font-variant-numeric: lining-nums; letter-spacing: -.06em; line-height: .95; }
+.lost .scale { --n: 2; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding-top: 48px; }
+.lost .scale > div { padding-right: 28px; }
+.lost h1 { font-size: clamp(1.5rem, 2.6vw, 3rem); }
+.lost p:not(.num) { margin: 12px 0 26px; color: var(--fg-muted); font-size: 1.06rem; }
+.lost .btn-row { gap: 6px 22px; }
+
+/* ---------- Smaller windows ---------- */
+@media (max-width: 1080px) {
+  .steps { --n: 2; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 44px 0; }
+  .marks { overflow-x: auto; scrollbar-width: none; }
+  .marks ol { width: max(100%, calc(var(--n) * 118px)); }
+}
+@media (max-width: 760px) {
+  .page-head { padding: 112px var(--side) 32px; }
+  .page-head h1 { font-size: clamp(2.2rem, 11.2vw, 4.6rem); }
+  :lang(en) .page-head h1 { font-size: clamp(2rem, 10vw, 4.2rem); }
+  .part, .pair, .release { grid-template-columns: minmax(0, 1fr); }
+  .part { gap: 20px; padding-block: 48px; }
+  .get .slab, .contact .slab { grid-template-columns: minmax(0, 1fr); }
+  .chip .btn { width: 100%; }
+  :is(.slab-foot > div + div, .contact .slab > div + div) { border-left: 0; border-top: 1px solid var(--hair); }
+  .steps { --n: 1; grid-template-columns: minmax(0, 1fr); gap: 34px; padding-top: 38px; }
+  .steps li { position: relative; min-height: 56px; padding: 0 0 0 64px; }
+  .steps li::before { position: absolute; left: 0; top: 4px; margin: 0; font-size: 3.4rem; }
+  .release { gap: 24px; }
+  .release-meta { position: static; }
+  .release > div + div { grid-template-columns: minmax(0, 1fr); }
+  .release h3 { padding-top: 16px; }
+  .release ul { padding-top: 4px; border-top: 0; }
+  .find input { width: 100%; }
+  .help .asks summary { min-height: 88px; }
+  .lost .scale { grid-template-columns: minmax(0, 1fr); gap: 44px; --n: 1; }
+}

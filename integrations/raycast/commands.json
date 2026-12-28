@@ -1,0 +1,216 @@
+{
+  "$comment": "Raycast 命令表：扩展的命令（extension/package.json + src/*.ts）和脚本命令（script-commands/*.sh）都由 generate.py 按这里生成。改完运行 python3 integrations/raycast/generate.py。name 是 Raycast 认命令的 id，改了会丢掉用户绑的热键：只加不改。link 是 onspec:// 后面的部分（契约见 src/model/url_scheme.rs）。custom 为 true 的命令手写，不生成。",
+  "commands": [
+    {
+      "name": "capture-area",
+      "title": "Capture Area",
+      "description": "Start an Onspec screenshot and select an area.",
+      "keywords": ["onspec", "screenshot", "capture", "截图", "截屏", "区域截图"],
+      "link": "capture"
+    },
+    {
+      "name": "capture-text",
+      "title": "Capture Text",
+      "description": "Select an area and copy the text in it (OCR).",
+      "keywords": ["onspec", "ocr", "text", "识别文字", "文字识别", "提取文字"],
+      "link": "capture-text"
+    },
+    {
+      "name": "capture-previous",
+      "title": "Capture Previous Area",
+      "description": "Capture the same area as the last screenshot again.",
+      "keywords": ["onspec", "screenshot", "repeat", "再截", "重复截图", "上次区域"],
+      "link": "capture-previous"
+    },
+    {
+      "name": "capture-text-copy",
+      "title": "Capture Text and Copy",
+      "description": "Select an area and put the text in it straight on the clipboard (OCR).",
+      "keywords": ["onspec", "ocr", "text", "copy", "识别并复制", "文字识别", "提取文字"],
+      "link": "capture-text-copy"
+    },
+    {
+      "name": "quick-capture",
+      "title": "Quick Capture",
+      "description": "Save the display under the cursor straight to a file.",
+      "keywords": ["onspec", "screenshot", "full screen", "快速截图", "整屏", "全屏截图"],
+      "link": "quick-capture"
+    },
+    {
+      "name": "tool-pointer",
+      "title": "Pointer",
+      "description": "Switch to the click-through pointer so your apps get the mouse back.",
+      "keywords": ["onspec", "pointer", "click-through", "指针", "穿透"],
+      "link": "tool/pointer"
+    },
+    {
+      "name": "tool-vertical",
+      "title": "Vertical Guide",
+      "description": "Switch to the vertical guide tool, then click to place a guide.",
+      "keywords": ["onspec", "guide", "vertical", "竖线", "放线", "参考线"],
+      "link": "tool/vertical"
+    },
+    {
+      "name": "tool-horizontal",
+      "title": "Horizontal Guide",
+      "description": "Switch to the horizontal guide tool, then click to place a guide.",
+      "keywords": ["onspec", "guide", "horizontal", "横线", "放线", "参考线"],
+      "link": "tool/horizontal"
+    },
+    {
+      "name": "tool-box",
+      "title": "Box Measure",
+      "description": "Switch to the box tool to measure width and height.",
+      "keywords": ["onspec", "box", "measure", "框选", "测量框", "尺寸"],
+      "link": "tool/box"
+    },
+    {
+      "name": "tool-measure",
+      "title": "Measure",
+      "description": "Switch to the measure tool to see distances to the nearest edges.",
+      "keywords": ["onspec", "measure", "distance", "测距", "距离", "间距"],
+      "link": "tool/measure"
+    },
+    {
+      "name": "tool-annotate",
+      "title": "Annotate",
+      "description": "Switch to the annotate tool to draw on the screen.",
+      "keywords": ["onspec", "annotate", "draw", "标注", "画", "箭头"],
+      "link": "tool/annotate"
+    },
+    {
+      "name": "tool-overlay",
+      "title": "Design Overlay Tool",
+      "description": "Switch to the overlay tool to move and compare the design mockup.",
+      "keywords": ["onspec", "overlay", "design", "叠加工具", "设计稿", "对齐"],
+      "link": "tool/overlay"
+    },
+    {
+      "name": "toggle-edit",
+      "title": "Toggle Editing Tool",
+      "description": "Switch between the pointer and the last editing tool.",
+      "keywords": ["onspec", "edit", "toggle", "编辑工具", "切换", "指针"],
+      "link": "toggle-edit"
+    },
+    {
+      "name": "toggle-markup",
+      "title": "Show or Hide Guides",
+      "description": "Show or hide all guides, measurement boxes and annotations.",
+      "keywords": ["onspec", "guides", "hide", "show", "参考线", "显示", "隐藏"],
+      "link": "toggle"
+    },
+    {
+      "name": "toggle-design",
+      "title": "Show or Hide Design",
+      "description": "Show or hide the design mockup overlay.",
+      "keywords": ["onspec", "design", "overlay", "设计稿", "显示", "隐藏"],
+      "link": "design"
+    },
+    {
+      "name": "cycle-grid",
+      "title": "Cycle Grid",
+      "description": "Switch to the next grid preset, including off.",
+      "keywords": ["onspec", "grid", "网格", "栅格"],
+      "link": "grid"
+    },
+    {
+      "name": "cycle-units",
+      "title": "Cycle Units",
+      "description": "Switch units: pt, px, mm.",
+      "keywords": ["onspec", "units", "pt", "px", "mm", "单位"],
+      "link": "unit"
+    },
+    {
+      "name": "cycle-length-scale",
+      "title": "Cycle Length Scale",
+      "description": "Switch the length scale: none, @2x, @3x, 75%, 50%.",
+      "keywords": ["onspec", "scale", "zoom", "长度缩放", "缩放", "倍率"],
+      "link": "length-scale"
+    },
+    {
+      "name": "toggle-magnifier",
+      "title": "Toggle Magnifier",
+      "description": "Turn the Onspec magnifier on or off.",
+      "keywords": ["onspec", "magnifier", "loupe", "zoom", "放大镜"],
+      "link": "magnifier"
+    },
+    {
+      "name": "bind-window",
+      "title": "Attach Guides to Window",
+      "description": "Attach guides to the window under the cursor so they follow it; run again to detach.",
+      "keywords": ["onspec", "window", "attach", "贴到窗口", "跟随窗口", "参考线"],
+      "link": "bind-window"
+    },
+    {
+      "name": "place-guide",
+      "title": "Place Guide at Value",
+      "description": "Type an exact position to place a guide, or move the selected one.",
+      "keywords": ["onspec", "guide", "position", "数值放线", "精确放线", "放线"],
+      "link": "place"
+    },
+    {
+      "name": "duplicate-guide",
+      "title": "Duplicate Guide",
+      "description": "Duplicate the selected guide at an offset.",
+      "keywords": ["onspec", "guide", "duplicate", "复制参考线", "偏移", "复制"],
+      "link": "duplicate"
+    },
+    {
+      "name": "split-guides",
+      "title": "Split Between Guides",
+      "description": "Place evenly spaced guides between two parallel guides.",
+      "keywords": ["onspec", "guide", "split", "等分", "中线", "均分"],
+      "link": "split"
+    },
+    {
+      "name": "guide-sets",
+      "title": "Guide Sets",
+      "description": "Save, switch or delete named sets of guides.",
+      "keywords": ["onspec", "guide", "sets", "参考线方案", "方案", "保存"],
+      "link": "schemes"
+    },
+    {
+      "name": "next-guide-set",
+      "title": "Next Guide Set",
+      "description": "Switch to the next saved set of guides.",
+      "keywords": ["onspec", "guide", "next", "下一个方案", "切换方案"],
+      "link": "next-scheme"
+    },
+    {
+      "name": "overlay-selected-image",
+      "title": "Overlay Selected Image",
+      "description": "Overlay the PNG or JPEG selected in Finder on the screen as a design mockup.",
+      "keywords": ["onspec", "overlay", "design", "finder", "设计稿", "叠加"],
+      "custom": true,
+      "script": "onspec-overlay-image.sh"
+    },
+    {
+      "name": "overlay-clipboard-image",
+      "title": "Overlay Clipboard Image",
+      "description": "Overlay the image on the clipboard as the design mockup.",
+      "keywords": ["onspec", "overlay", "clipboard", "paste", "粘贴设计稿", "剪贴板", "设计稿"],
+      "link": "overlay-clipboard"
+    },
+    {
+      "name": "open-settings",
+      "title": "Open Settings",
+      "description": "Open the Onspec settings window.",
+      "keywords": ["onspec", "settings", "preferences", "设置", "快捷键"],
+      "link": "settings"
+    },
+    {
+      "name": "clear-all",
+      "title": "Clear All",
+      "description": "Clear all guides, boxes and annotations. Onspec asks first, and ⌘Z undoes it.",
+      "keywords": ["onspec", "clear", "reset", "清空", "全部清除"],
+      "link": "clear"
+    },
+    {
+      "name": "quit-onspec",
+      "title": "Quit Onspec",
+      "description": "Quit Onspec. Guides and settings are saved.",
+      "keywords": ["onspec", "quit", "退出"],
+      "link": "quit"
+    }
+  ]
+}

@@ -1,0 +1,66 @@
+/* Onspec website — design tokens, light and dark. Loaded first, on every page.
+ * A warm gray studio with one light: everything is gray, ink or glass, and color is kept for what Onspec draws. */
+:root {
+  --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Segoe UI", Inter, Roboto,
+    "Helvetica Neue", Arial, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+
+  --bg: #e8e5e0;
+  --fg: #1a1917;
+  --fg-muted: #5f5b55;
+  --hair: rgba(26, 25, 23, 0.13);
+  --hair-2: rgba(26, 25, 23, 0.3);
+
+  /* A sheet of glass: its face, the bright edge, the green of plate glass underneath, the shadow. */
+  --face: rgba(255, 255, 255, 0.5);
+  --rim: #fff;
+  --under: #a9bab2;
+  --drop: rgba(60, 52, 42, 0.2);
+
+  /* The guide's red, for lines and marks only. */
+  --accent: #ff3b30;
+  --focus: #0057d9;
+
+  --show-sun: none;
+  --show-moon: inline-block;
+  color-scheme: light;
+
+  /* The page's side margin, the same on every page. */
+  --side: clamp(22px, 5.4vw, 120px);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #12110f;
+    --fg: #f1eee8;
+    --fg-muted: #a39d95;
+    --hair: rgba(241, 238, 232, 0.13);
+    --hair-2: rgba(241, 238, 232, 0.32);
+    --face: rgba(255, 255, 255, 0.045);
+    --rim: rgba(255, 255, 255, 0.34);
+    --under: #33443e;
+    --drop: rgba(0, 0, 0, 0.6);
+    --accent: #ff453a;
+    --focus: #5aa2ff;
+    --show-sun: inline-block;
+    --show-moon: none;
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"] {
+  --bg: #12110f;
+  --fg: #f1eee8;
+  --fg-muted: #a39d95;
+  --hair: rgba(241, 238, 232, 0.13);
+  --hair-2: rgba(241, 238, 232, 0.32);
+  --face: rgba(255, 255, 255, 0.045);
+  --rim: rgba(255, 255, 255, 0.34);
+  --under: #33443e;
+  --drop: rgba(0, 0, 0, 0.6);
+  --accent: #ff453a;
+  --focus: #5aa2ff;
+  --show-sun: inline-block;
+  --show-moon: none;
+  color-scheme: dark;
+}

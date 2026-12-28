@@ -1,0 +1,93 @@
+[package]
+name = "onspec"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "Apache-2.0"
+repository = "https://github.com/hold-baby/onspec"
+description = "macOS 屏幕参考线：透明置顶覆盖层，检查界面元素是否对齐"
+
+[dependencies]
+# 界面引擎用 NSH（Native Shell）：窗口和应用外壳自己用 objc2 管，每个窗口的内容是一个 NSH `AppView`。
+# 两个 crate 锁同一版本、不开任何 feature：默认的会带进 JS 引擎、wgpu、编辑器等，程序大 4 倍；
+# svg 会带进 resvg 和一套字体排版，而图标是画布上描的路径，用不到。
+# 也不用 `set_ui_sets` 登记 nsh-base 的整套组件：默认的核心部分（滚动条等）够用，没用到的组件才能从程序里去掉。
+nsh-core = { version = "=0.11.0", default-features = false }
+nsh-platform-macos = { version = "=0.11.0", default-features = false }
+# 主线程到 NSH 引擎的 watch 通道；版本跟 NSH 依赖树里的同一份
+tokio = { version = "1", features = ["sync"] }
+anyhow = "1"
+log = "0.4"
+# 只要时间戳：默认还带终端颜色（日志走自己的管道，用不上）和按正则过滤（多一个正则引擎）
+env_logger = { version = "0.11", default-features = false, features = ["humantime"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# 设计稿解码与截图编码
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+global-hotkey = "0.8"
+objc2 = "0.6"
+objc2-foundation = "0.3.2"
+objc2-app-kit = "0.3.2"
+objc2-core-foundation = "0.3.2"
+objc2-core-graphics = "0.3.2"
+objc2-core-media = "0.3.2"
+objc2-core-video = "0.3.2"
+objc2-screen-capture-kit = "0.3.2"
+# OCR：默认 feature 会拉进 av-foundation、core-ml 等一大堆，只开用到的类
+objc2-vision = { version = "0.3.2", default-features = false, features = [
+  "std",
+  "objc2-core-foundation",
+  "objc2-core-graphics",
+  "VNRequest",
+  "VNRequestHandler",
+  "VNRecognizeTextRequest",
+  "VNObservation",
+  "VNTypes",
+] }
+# 晾衣绳的图层（`platform::line_view`）。NSH 已经开了这些 feature，直接依赖不会让程序变大
+objc2-quartz-core = { version = "0.3.2", default-features = false, features = [
+  "std",
+  "CABase",
+  "CADisplayLink",
+  "CAGradientLayer",
+  "CALayer",
+  "CAMediaTimingFunction",
+  "CAShapeLayer",
+  "CATextLayer",
+  "CATransaction",
+  "CATransform3D",
+  "objc2-core-foundation",
+  "objc2-core-graphics",
+] }
+block2 = "0.6"
+dispatch2 = "0.3"
+
+[profile.dev.package."*"]
+opt-level = 3
+
+# 发布包要小，又不能让截图、扫边缘变慢：
+# - 整个程序一起做链接期优化、只用一个代码生成单元，没用到的代码去得最干净。
+# - 依赖（主要是 NSH）按体积编译：实测刷新一帧的指令数只比 -O3 多不到 5%。
+# - 应用自己的代码和图片编解码保持 -O3：按体积编译时，把 5K 截图编成 PNG 的指令数是 -O3 的 12 倍。
+# 不用 panic = "abort"：NSH 的响应式层靠 unwind 中断已经作废的计算；后台线程 panic 时也只报一次失败，不退出应用。
+[profile.release]
+lto = "fat"
+codegen-units = 1
+
+[profile.release.package."*"]
+opt-level = "z"
+
+[profile.release.package.image]
+opt-level = 3
+[profile.release.package.png]
+opt-level = 3
+[profile.release.package.fdeflate]
+opt-level = 3
+[profile.release.package.crc32fast]
+opt-level = 3
+[profile.release.package.simd-adler32]
+opt-level = 3
+[profile.release.package.zune-jpeg]
+opt-level = 3
+[profile.release.package.zune-core]
+opt-level = 3

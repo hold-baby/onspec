@@ -1,0 +1,205 @@
+//! 欢迎窗的 NSH 根组件：首次启动自动打开，之后从菜单栏图标 › 快速上手 打开。讲清楚屏幕录制授权和几个核心快捷键，
+//! 「开始使用」切到竖线工具。照着主线程发来的 `WelcomeModel` 画，点击和 ⌘W 转成 `WelcomeAction` 发回主线程。
+//! 授权状态一变，那一块的字换成新的淡入，下面的内容跟着滑过去（`rearranged`）。
+
+use std::rc::Rc;
+
+use nsh_core::element::{SignalEquals, element_ref, signal_with};
+use nsh_core::prelude::*;
+
+use crate::bridge::{self, Feed, WelcomeFrame};
+use crate::model::welcome_model::{Permission, WelcomeAction, WelcomeButton, WelcomeModel};
+use crate::tr;
+use crate::ui::kit::{ACTIVE, BG, DIM, FILL, LINE, OK, PANEL, TEXT, WARN, column, label, row, small};
+use crate::ui::motion::{self, Eased};
+use crate::windows::WindowEvent;
+
+const ACTIVE_HOVER: u32 = 0x3395FF;
+const ACTIVE_PRESSED: u32 = 0x0870DB;
+const FILL_HOVER: u32 = 0xFFFFFF24;
+const FILL_PRESSED: u32 = 0xFFFFFF33;
+
+#[derive(Clone, PartialEq, Props)]
+pub struct WelcomeProps {
+    /// 欢迎窗的通道（`bridge::register`）。
+    pub feed: u32,
+}
+
+type Act = Rc<dyn Fn(WelcomeAction)>;
+
+#[component]
+pub fn WelcomeRoot(props: WelcomeProps) -> impl IntoElement {
+    let Some(Feed::Welcome { frame: mut rx, events }) = bridge::feed(props.feed) else {
+        log::error!("欢迎窗拿不到通道 {}", props.feed);
+        return view().into_element();
+    };
+    let frame = signal_with(rx.borrow_and_update().clone(), SignalEquals::Never);
+    spawn(async move {
+        while rx.changed().await.is_ok() {
+            let next = rx.borrow_and_update().clone();
+            if frame.with_untracked(|now| rearranged(now, &next)) {
+                animate_layout(motion::rearrange());
+            }
+            frame.set(next);
+        }
+    });
+    let act: Act = Rc::new(move |action| events.window(WindowEvent::Welcome(action)));
+    // 拿着键盘焦点才收得到 ⌘W
+    let root = element_ref();
+    spawn(async move { root.focus() });
+
+    let key_act = act.clone();
+    view()
+        .element_ref(&root)
+        .focusable(true)
+        .size_full()
+        .flex_col()
+        .gap(px(14.0))
+        .bg(rgb(BG))
+        .text_color(rgb(TEXT))
+        .text_size(px(13.0))
+        .line_height(LINE)
+        .px(px(24.0))
+        .pt(px(10.0))
+        .pb(px(20.0))
+        .on_key_down(move |e: &KeyEvent| {
+            if e.modifiers.cmd && &*e.code == "KeyW" {
+                key_act(WelcomeAction::Close);
+            }
+        })
+        // 文案写在组件里的部分也在 Frame 变了（包括只改了语言）时重画
+        .child(dynamic(move || frame.with(|f| body(&f.model, &act))))
+        .into_element()
+}
+
+/// 授权那一块的内容变了。只换了语言时整窗的字一起换，不算。
+fn rearranged(old: &WelcomeFrame, new: &WelcomeFrame) -> bool {
+    let shape = |m: &WelcomeModel| (m.permission, m.asked, m.buttons.iter().map(|b| b.action).collect::<Vec<_>>());
+    old.lang == new.lang && shape(&old.model) != shape(&new.model)
+}
+
+fn body(model: &WelcomeModel, act: &Act) -> Vec<AnyElement> {
+    let mut keys = column().gap(px(6.0));
+    for (key, what) in &model.keys {
+        keys = keys.child(
+            row()
+                .items_center()
+                .gap(px(12.0))
+                .child(
+                    row()
+                        .flex_shrink_0()
+                        .w(px(64.0))
+                        .justify_center()
+                        .py(px(2.0))
+                        .rounded(px(5.0))
+                        .bg(rgba(FILL))
+                        .child(small(key.clone())),
+                )
+                .child(view().flex_1().min_w(px(0.0)).child(small(what.clone()))),
+        );
+    }
+    let link_act = act.clone();
+    let link = view()
+        .cursor(Cursor::Pointer)
+        .hover(|s| s.opacity(0.75))
+        .active(|s| s.opacity(0.5))
+        .eased_all()
+        .child(label(tr!("全部快捷键 ›", "All shortcuts ›"), 12.0, ACTIVE))
+        .on_press_down(move |_: &PressEvent| link_act(WelcomeAction::ShowAllShortcuts));
+    vec![
+        text(tr!("欢迎使用 Onspec", "Welcome to Onspec"))
+            .text_size(px(20.0))
+            .font_weight(FontWeight::SEMIBOLD)
+            .into_element(),
+        label(
+            tr!(
+                "屏幕上的参考线、标尺和截图标注，给对稿和像素验收用。",
+                "Guides, rulers and annotated captures on your screen — for checking a build against the design."
+            ),
+            13.0,
+            DIM,
+        )
+        .into_element(),
+        permission(model, act),
+        row()
+            .items_center()
+            .justify_between()
+            .child(label(tr!("几个常用快捷键", "A few shortcuts"), 12.0, DIM))
+            .child(link)
+            .into_element(),
+        keys.into_element(),
+        view().flex_1().into_element(),
+        row()
+            .items_center()
+            .justify_between()
+            .child(label(
+                tr!("以后从菜单栏图标 › 快速上手 再打开", "Reopen from the menu bar icon › Quick Start"),
+                11.0,
+                DIM,
+            ))
+            .child(button(
+                WelcomeButton {
+                    action: WelcomeAction::Start, label: tr!("开始使用", "Get Started"), primary: true
+                },
+                act,
+            ))
+            .into_element(),
+    ]
+}
+
+fn permission(model: &WelcomeModel, act: &Act) -> AnyElement {
+    let state = model.permission;
+    let note = |content: &'static str| label(content, 12.0, DIM);
+    let (title, color, detail) = match state {
+        Permission::Ready => (tr!("✓ 已授权屏幕录制", "✓ Screen Recording allowed"), OK, None),
+        Permission::Starting => (tr!("已授权，正在启动屏幕采集…", "Allowed — starting screen capture…"), DIM, None),
+        Permission::Failed => (
+            tr!("已授权，但屏幕采集没能启动", "Allowed, but screen capture didn't start"),
+            WARN,
+            Some(tr!(
+                "重新启动 Onspec 通常能解决；还不行请从菜单栏图标导出诊断信息发给开发者。",
+                "Restarting Onspec usually fixes it. If not, export diagnostics from the menu bar icon and send them to us."
+            )),
+        ),
+        Permission::Denied => (
+            tr!("还没授权屏幕录制", "Screen Recording not allowed yet"),
+            WARN,
+            Some(tr!(
+                "放大镜、吸附到像素边缘、截图和文字识别需要它。画面只在本机处理，不会上传。",
+                "The magnifier, edge snapping, capture and text recognition need it. Pixels stay on your Mac."
+            )),
+        ),
+    };
+    // 按状态给 key：换了状态是新的一段淡入，不是在旧字上直接改
+    let mut told = column().key(format!("{state:?}")).gap(px(8.0)).child(label(title, 13.0, color));
+    if let Some(detail) = detail {
+        told = told.child(note(detail));
+    }
+    let mut panel = column().gap(px(8.0)).p(px(12.0)).rounded(px(8.0)).bg(rgb(PANEL)).overflow_hidden().child(told);
+    if !model.buttons.is_empty() {
+        let mut buttons = row().key("buttons").gap(px(8.0));
+        for b in &model.buttons {
+            buttons = buttons.child(button(*b, act).key(format!("{:?}", b.action)));
+        }
+        panel = panel.child(buttons);
+    }
+    if state == Permission::Denied && model.asked {
+        panel = panel.child(view().key("asked").child(note(tr!(
+            "在「屏幕录制」里打开 Onspec 后，几秒内会自动启用；没反应再点重新启动。",
+            "Turn Onspec on under Screen Recording and it starts within seconds. If nothing happens, restart."
+        ))));
+    }
+    panel.into_element()
+}
+
+fn button(b: WelcomeButton, act: &Act) -> View {
+    let act = act.clone();
+    let action = b.action;
+    let face = row().px(px(14.0)).py(px(6.0)).rounded(px(6.0));
+    let face = if b.primary {
+        face.bg(rgb(ACTIVE)).hover(|s| s.bg(rgb(ACTIVE_HOVER))).active(|s| s.bg(rgb(ACTIVE_PRESSED)))
+    } else {
+        face.bg(rgba(FILL)).hover(|s| s.bg(rgba(FILL_HOVER))).active(|s| s.bg(rgba(FILL_PRESSED)))
+    };
+    face.eased().child(label(b.label, 13.0, TEXT)).on_press_down(move |_: &PressEvent| act(action))
+}

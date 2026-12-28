@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Privacy — Onspec</title>
+  <meta name="description" content="Onspec collects no analytics or telemetry; capture and OCR stay on your Mac; this site sets no cookies.">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#e8e5e0" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#12110f" media="(prefers-color-scheme: dark)">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Onspec">
+  <meta property="og:title" content="Privacy — Onspec">
+  <meta property="og:description" content="Onspec collects no analytics or telemetry; capture and OCR stay on your Mac; this site sets no cookies.">
+  <meta property="og:url" content="https://hold-baby.github.io/onspec/privacy.html">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:image" content="https://hold-baby.github.io/onspec/assets/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="A sheet of clear glass with a ruler scale and red guide lines, laid over a web page on a screen">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="canonical" href="https://hold-baby.github.io/onspec/privacy.html">
+  <link rel="alternate" hreflang="en" href="https://hold-baby.github.io/onspec/privacy.html">
+  <link rel="alternate" hreflang="zh-Hans" href="https://hold-baby.github.io/onspec/zh/privacy.html">
+  <link rel="alternate" hreflang="x-default" href="https://hold-baby.github.io/onspec/privacy.html">
+  <link rel="icon" href="assets/favicon.png" type="image/png" sizes="96x96">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <link rel="stylesheet" href="assets/tokens.css">
+  <link rel="stylesheet" href="assets/layout.css">
+  <link rel="stylesheet" href="assets/sections.css">
+  <script src="assets/site.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="top" data-top>
+    <a class="brand" href="index.html"><img src="assets/favicon.svg" width="28" height="28" alt=""><span>Onspec</span><span class="tag">Beta</span></a>
+    <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
+    <nav id="site-nav" class="site-nav" aria-label="Primary">
+        <ul>
+        <li><a href="index.html#features">Features</a></li>
+        <li><a href="download.html">Download</a></li>
+        <li><a href="changelog.html">Changelog</a></li>
+        <li><a href="support.html">Support</a></li>
+        </ul>
+      </nav>
+    <div class="header-tools"><details class="lang"><summary class="icon-btn" aria-label="Language" title="Language"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2c2.700 2.800 4.100 6.200 4.100 10s-1.400 7.200-4.100 10c-2.700-2.800-4.100-6.200-4.100-10S9.300 4.800 12 2z"/></svg></summary><ul><li><a href="privacy.html" hreflang="en" lang="en" aria-current="true">English</a></li><li><a href="zh/privacy.html" hreflang="zh-Hans" lang="zh-Hans">简体中文</a></li></ul></details><button class="icon-btn theme-toggle" type="button" aria-label="Switch to dark theme" title="Switch to dark theme" data-label-dark="Switch to dark theme" data-label-light="Switch to light theme"><svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button></div>
+  </header>
+
+  <main id="main">
+    <section class="page-head short" aria-labelledby="page-title">
+      <h1 id="page-title">Privacy policy</h1>
+      <p>Short version: Onspec has no account and collects nothing about you or your screen, the website tracks nothing, and the only request the app makes is an optional update check.</p>
+      <p class="fine">Last updated 2026-12-24</p>
+    </section>
+
+    <section class="part" aria-labelledby="p1">
+      <h2 id="p1">The Onspec app</h2>
+      <div class="text">
+        <ul>
+          <li><strong>No account, no analytics, no telemetry, no crash reporting.</strong> The app contains no tracking code. Onspec is open source, so you can <a href="https://github.com/hold-baby/onspec" rel="noopener">read the code</a> to check.</li>
+          <li><strong>Update check — the only network request.</strong> Shortly after launch, and then about once a day, Onspec fetches a small file (<code>appcast.json</code>) from this website, hosted on GitHub Pages, to see whether a newer version exists. The request carries only what any web request does: your IP address and a curl user agent with its version. Nothing about you, your Mac or your screen is sent. Turn it off in Settings ▸ General ▸ Check for updates automatically. Onspec never downloads or installs an update by itself — it only tells you, and opens the download page if you ask. The help links in Settings ▸ About open pages of this website in your browser.</li>
+          <li><strong>Screen pixels stay on your Mac.</strong> Onspec reads the screen (with your Screen Recording permission) to power the magnifier, snapping, measurement and color picking. Pixels read for these are processed in memory and are not stored or transmitted. Images are only written to disk when you capture or pin something, as described next.</li>
+          <li><strong>OCR is on-device.</strong> Text recognition uses Apple's Vision framework locally. The image and the recognized text never leave your Mac.</li>
+          <li><strong>Screenshots are saved locally</strong> — to the folder you choose, or only to your clipboard.</li>
+          <li><strong>Recent captures and pins are kept on your Mac</strong> so you can reopen them: the last 8 captures on the clothesline in <code>~/Library/Application Support/Onspec/line</code>, and the last 20 pins (including text you pin) in <code>~/Library/Application Support/Onspec/pins</code>. Older ones are deleted as new ones arrive, except pins still on screen. You can delete either folder at any time while Onspec is not running.</li>
+          <li><strong>Local files.</strong> Guides, boxes, schemes and settings are stored in <code>~/Library/Application Support/Onspec</code>; a log file is kept in <code>~/Library/Logs</code>. The log records the app version, permission state, display setup, errors, the name of the frontmost app, and file paths you use (design mockups, screenshot folder, which contain your user name) — never screen contents. Guides bound to a window store that app's name and window title.</li>
+          <li><strong>Diagnostics are opt-in.</strong> Menu bar icon ▸ Export Diagnostics… creates a zip on your Desktop with the log files, system and display info, and your saved guides file. It goes nowhere unless you attach it to a GitHub issue yourself.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="part" aria-labelledby="p2">
+      <h2 id="p2">This website and downloads</h2>
+      <div class="text">
+        <ul>
+          <li>No cookies, no analytics, no third-party scripts or fonts.</li>
+          <li>Your light / dark theme choice is saved in your browser's local storage on your device. It is never sent to us.</li>
+          <li>The site, including <code>appcast.json</code>, is hosted on GitHub Pages, and downloads come from GitHub Releases. GitHub may keep standard request logs (such as IP address and browser type) under its own privacy statement. We don't add anything to them and don't get access to them.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="part" aria-labelledby="p3">
+      <h2 id="p3">Your choices</h2>
+      <div class="text">
+        <p>Because the app stores everything locally, you control it: delete the folders above to remove it, and turn off the update check if you want Onspec never to go online.</p>
+      </div>
+    </section>
+
+    <section class="part" aria-labelledby="p4">
+      <h2 id="p4">Changes</h2>
+      <div class="text">
+        <p>If this policy changes, the new version will be posted here with a new date. Material changes will also be noted in the <a href="changelog.html">changelog</a>.</p>
+      </div>
+    </section>
+
+    <section class="part" aria-labelledby="p5">
+      <h2 id="p5">Contact</h2>
+      <div class="text">
+        <p>Questions about privacy: open an issue on <a href="https://github.com/hold-baby/onspec/issues" rel="noopener">GitHub</a>.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <div class="footer-grid">
+        <div>
+          <p class="brand" style="margin:0 0 8px"><img src="assets/favicon.svg" width="28" height="28" alt=""><span>Onspec</span></p>
+          <p>A native macOS menu-bar screen ruler for front-end developers and UI designers. Pixel-perfect, on spec.</p>
+        </div>
+        <nav aria-label="Product">
+          <h2>Product</h2>
+          <ul>
+            <li><a href="index.html#features">Features</a></li>
+            <li><a href="download.html">Download</a></li>
+            <li><a href="changelog.html">Changelog</a></li>
+            <li><a href="https://github.com/hold-baby/onspec" rel="noopener">Source code</a></li>
+          </ul>
+        </nav>
+        <nav aria-label="Help &amp; legal">
+          <h2>Help &amp; legal</h2>
+          <ul>
+            <li><a href="support.html">Support</a></li>
+            <li><a href="privacy.html">Privacy</a></li>
+            <li><a href="https://github.com/hold-baby/onspec/blob/main/LICENSE" rel="noopener">License (Apache-2.0)</a></li>
+          </ul>
+        </nav>
+      </div>
+      <p class="footer-fine">© 2026 Onspec. Open source under the Apache-2.0 license. This site sets no cookies and loads no trackers. Mac and macOS are trademarks of Apple Inc.</p>
+    </div>
+  </footer>
+</body>
+</html>
