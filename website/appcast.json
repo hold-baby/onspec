@@ -2,7 +2,7 @@
   "version": "0.1.0",
   "url": "https://hold-baby.github.io/onspec/download.html",
   "notes": {
-    "zh": "第一个公开版本：参考线、测距、放大镜、取色、设计稿叠加、截图标注和文字识别。需要 macOS 14。",
-    "en": "The first public release: guides, measuring, a magnifier, color picking, design overlays, annotated captures and text recognition. Requires macOS 14."
+    "zh": "屏幕录制授权反应更快，修复授权后欢迎窗一直停在「正在启动」的问题。升级后可能要重新授权一次。",
+    "en": "Screen Recording permission responds faster, and the welcome window no longer gets stuck on “starting” after you allow it. You may need to allow it again after updating."
   }
 }

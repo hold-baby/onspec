@@ -352,11 +352,11 @@ impl Ruler {
             ToolbarAction::RemoveDesigns => self.remove_designs(),
             ToolbarAction::OpenPreferences => self.open_settings(),
             ToolbarAction::OpenSettings => {
-                mac::open_screen_recording_settings();
+                self.ask_permission();
                 self.toast_for(
                     crate::tr!(
-"授权后几秒内自动启用；没反应时从菜单栏图标 › 快速上手 里重新启动",
-"Turns on a few seconds after you allow access. If nothing happens, restart from the menu bar icon › Quick Start…"
+"授权后自动启用；没反应时从菜单栏图标 › 快速上手 里重新启动",
+"Turns on by itself once you allow access. If nothing happens, restart from the menu bar icon › Quick Start…"
 ),
                     std::time::Duration::from_secs(6),
                 );

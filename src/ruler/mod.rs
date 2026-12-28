@@ -530,6 +530,11 @@ impl Ruler {
         matches!(self.capture, CaptureState::Ready(_))
     }
 
+    /// 没有功能要读像素，采集没开。
+    pub fn capture_idle(&self) -> bool {
+        matches!(self.capture, CaptureState::Idle)
+    }
+
     /// 工具栏要不要显示屏幕录制警告按钮。工具栏尺寸和渲染都用它，两边才一致。
     pub fn capture_warning(&self) -> bool {
         matches!(self.capture, CaptureState::Unavailable(_))

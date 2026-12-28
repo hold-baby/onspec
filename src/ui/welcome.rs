@@ -185,8 +185,8 @@ fn permission(model: &WelcomeModel, act: &Act) -> AnyElement {
     }
     if state == Permission::Denied && model.asked {
         panel = panel.child(view().key("asked").child(note(tr!(
-            "在「屏幕录制」里打开 Onspec 后，几秒内会自动启用；没反应再点重新启动。",
-            "Turn Onspec on under Screen Recording and it starts within seconds. If nothing happens, restart."
+            "在「屏幕录制」里打开 Onspec 后会自动启用；没反应再点重新启动。",
+            "Turn Onspec on under Screen Recording and it starts by itself. If nothing happens, restart."
         ))));
     }
     panel.into_element()

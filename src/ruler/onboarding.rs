@@ -13,13 +13,21 @@ use super::{CaptureState, Ruler, Tool};
 use crate::platform::diagnostics;
 use crate::platform::mac;
 
-/// 没授权时多久复查一次。`CGPreflightScreenCaptureAccess` 只读系统状态，不弹框，很便宜。
+/// 没授权时多久复查一次。`CGPreflightScreenCaptureAccess` 不弹框，但实测一次要 6–8ms，不能每个 tick 都查。
 const PERMISSION_POLL: Duration = Duration::from_secs(2);
+/// 用户刚去授权时查得勤一些：打开开关后马上就有反应。
+const PERMISSION_POLL_ASKED: Duration = Duration::from_millis(400);
+/// 去授权之后勤查这么久；还没授权就不再单独等，回到「有像素需求时才查」。
+const ASKED_WINDOW: Duration = Duration::from_secs(180);
 
 #[derive(Default)]
 pub struct Onboarding {
     /// 启动采集时没有屏幕录制授权：到点复查。None 表示不用查。
     permission_check_at: Option<Instant>,
+    /// 用户去授权了：到这个时刻为止一直勤查，不管眼下用不用得到像素（指针工具下授权也要马上知道）。
+    asked_until: Option<Instant>,
+    /// 复查到授权的次数：开着的设置窗、欢迎窗看它变没变，决定要不要重查授权。
+    grants: u64,
     /// 复查到授权、重启了采集：等采集真正就绪时再告诉用户（启动也可能失败）。
     announce_ready: bool,
     /// 首启：下一个 tick 打开欢迎窗（Ruler 刚建好时还没有 App 上下文）。
@@ -43,7 +51,47 @@ impl Onboarding {
 impl Ruler {
     /// `start_capture` 每次都调：没授权时开始定时复查，有授权时停掉（别的路径已经在启动采集，复查不能再起一路）。
     pub(super) fn watch_permission(&mut self, denied: bool) {
+        // 用户正在授权：由 `poll_onboarding` 自己勤查，别的路径不能取消或推迟
+        if self.onboarding.asked_until.is_some() {
+            return;
+        }
         self.onboarding.permission_check_at = denied.then(|| Instant::now() + PERMISSION_POLL);
+    }
+
+    /// 用户要去授权：打开系统设置的屏幕录制页，并勤查到授权为止。
+    pub fn ask_permission(&mut self) {
+        mac::open_screen_recording_settings();
+        self.request_permission();
+    }
+
+    /// 向系统申请一次：Onspec 这样才会出现在系统设置的列表里（没申请过的要自己用 + 添加），第一次还会弹系统授权框。
+    pub(super) fn request_permission(&mut self) {
+        // 已经授权（只是打开系统设置看看）：没什么可等的，也不提示
+        if mac::screen_capture_access(false) {
+            return;
+        }
+        let now = Instant::now();
+        self.onboarding.asked_until = Some(now + ASKED_WINDOW);
+        self.onboarding.permission_check_at = Some(now);
+        mac::screen_capture_access(true);
+    }
+
+    /// 复查到授权的次数，见 `Onboarding::grants`。
+    pub fn permission_grants(&self) -> u64 {
+        self.onboarding.grants
+    }
+
+    /// 复查到授权了：有像素需求就直接启动采集，等它就绪再告诉用户；没有需求时授权已经能用，马上告诉。
+    fn permission_granted(&mut self) {
+        self.onboarding.permission_check_at = None;
+        self.onboarding.asked_until = None;
+        self.onboarding.grants += 1;
+        self.onboarding.announce_ready = true;
+        self.start_capture();
+        if matches!(self.capture, CaptureState::Idle | CaptureState::Ready(_)) {
+            self.capture_became_ready();
+        }
+        self.touch();
     }
 
     /// 采集从启动中变成就绪：复查授权触发的这次要告诉用户。
@@ -62,14 +110,18 @@ impl Ruler {
             self.open_welcome();
         }
         self.poll_diagnostics();
-        if self.onboarding.permission_check_at.is_some_and(|t| Instant::now() >= t) {
+        let now = Instant::now();
+        if self.onboarding.permission_check_at.is_some_and(|t| now >= t) {
             if mac::screen_capture_access(false) {
-                log::info!("检测到屏幕录制已授权，直接启动采集（不用重启）");
-                self.onboarding.permission_check_at = None;
-                self.onboarding.announce_ready = true;
-                self.start_capture();
+                log::info!("检测到屏幕录制已授权（不用重启）");
+                self.permission_granted();
             } else {
-                self.onboarding.permission_check_at = Some(Instant::now() + PERMISSION_POLL);
+                let asked = self.onboarding.asked_until.is_some_and(|until| now < until);
+                if !asked {
+                    self.onboarding.asked_until = None;
+                }
+                self.onboarding.permission_check_at =
+                    Some(now + if asked { PERMISSION_POLL_ASKED } else { PERMISSION_POLL });
             }
         }
         if std::mem::take(&mut self.onboarding.relaunch) {
@@ -210,5 +262,35 @@ impl Ruler {
             }
         }
         self.touch();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::model::store::Saved;
+
+    #[test]
+    fn asking_keeps_watching_without_pixel_demand() {
+        let mut r = Ruler::new(Saved::default(), None);
+        r.watch_permission(true);
+        r.watch_permission(false);
+        assert!(r.onboarding.permission_check_at.is_none(), "没去授权时，没有像素需求就不查");
+        let now = Instant::now();
+        r.onboarding.asked_until = Some(now + ASKED_WINDOW);
+        r.onboarding.permission_check_at = Some(now);
+        r.watch_permission(false);
+        r.watch_permission(true);
+        assert_eq!(r.onboarding.permission_check_at, Some(now), "去授权之后不取消也不推迟");
+    }
+
+    #[test]
+    fn grant_without_pixel_demand_is_announced_at_once() {
+        let mut r = Ruler::new(Saved::default(), None);
+        r.onboarding.asked_until = Some(Instant::now() + ASKED_WINDOW);
+        r.permission_granted();
+        assert!(matches!(r.capture, CaptureState::Idle));
+        assert!(!r.onboarding.announce_ready && r.onboarding.asked_until.is_none());
+        assert_eq!(r.permission_grants(), 1);
     }
 }

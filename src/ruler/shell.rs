@@ -449,7 +449,7 @@ impl Ruler {
                     },
                     Some(settings_model::Effect::OpenLoginItemsSettings) => login_item::open_system_settings(),
                     Some(settings_model::Effect::PickExportFolder) => return Some(WindowOp::PickExportFolder),
-                    Some(settings_model::Effect::OpenScreenRecording) => mac::open_screen_recording_settings(),
+                    Some(settings_model::Effect::OpenScreenRecording) => self.ask_permission(),
                     Some(settings_model::Effect::Update) => self.download_update(),
                     Some(settings_model::Effect::OpenQuickStart) => self.open_welcome(),
                     Some(settings_model::Effect::OpenWebsite) => mac::open_url(&website("")),

@@ -47,13 +47,14 @@ const KEYS: [(T, T); 6] = [
 pub struct WelcomeUi {
     /// 屏幕录制授权：系统状态，窗口每次画之前现查（`mac::screen_capture_access`）。
     pub granted: bool,
-    /// 点过「去授权」：显示「几秒内自动启用」的说明，「重新启动」变成主按钮。
+    /// 点过「去授权」：显示「自动启用」的说明，「重新启动」变成主按钮。
     pub asked: bool,
 }
 
 /// 屏幕采集眼下的状态。授权在复查到之后才会启动采集，所以视图看它变没变就知道该不该重画。
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum CaptureStatus {
+    /// 采集就绪，或者眼下没有功能要读像素：授权已经能用，要用时才启动采集。
     Ready,
     Starting,
     Failed,
@@ -61,7 +62,7 @@ pub enum CaptureStatus {
 
 impl CaptureStatus {
     pub fn of(r: &Ruler) -> Self {
-        if r.capture_ready() {
+        if r.capture_ready() || r.capture_idle() {
             Self::Ready
         } else if r.capture_warning() {
             Self::Failed
@@ -74,7 +75,7 @@ impl CaptureStatus {
 /// 授权一块显示什么。
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Permission {
-    /// 已授权，采集就绪。
+    /// 已授权，能用了。
     Ready,
     /// 已授权，正在启动屏幕采集。
     Starting,
@@ -112,7 +113,7 @@ pub struct WelcomeButton {
 #[derive(Clone, Debug, PartialEq)]
 pub struct WelcomeModel {
     pub permission: Permission,
-    /// 点过「去授权」：按钮下面加一行「几秒内自动启用」的说明。
+    /// 点过「去授权」：按钮下面加一行「自动启用」的说明。
     pub asked: bool,
     /// 授权一块里的按钮，从左到右；授权好了时没有。
     pub buttons: Vec<WelcomeButton>,
@@ -181,8 +182,9 @@ mod tests {
         assert_eq!(actions(&asked), [(WelcomeAction::AskPermission, false), (WelcomeAction::Relaunch, true)]);
 
         let granted = WelcomeUi { granted: true, asked: false };
-        let starting = welcome_model(&r, &granted);
-        assert_eq!((starting.permission, starting.buttons.len()), (Permission::Starting, 0));
+        // 指针工具下没有像素需求，采集一直闲置：不能停在「正在启动」
+        let idle = welcome_model(&r, &granted);
+        assert_eq!((idle.permission, idle.buttons.len()), (Permission::Ready, 0));
         r.capture = CaptureState::Unavailable(crate::msg!("采集启动失败", "Capture failed"));
         let failed = welcome_model(&r, &granted);
         assert_eq!(failed.permission, Permission::Failed);

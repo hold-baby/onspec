@@ -35,6 +35,11 @@ kbd { display: inline-block; min-width: 1.6em; padding: .05em .4em; border-botto
 .text-link svg { width: 16px; height: 16px; }
 .fine { color: var(--fg-muted); font-size: .875rem; }
 
+/* ---------- Changing the theme: the two pages dissolve (site.js) ---------- */
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .45s; animation-timing-function: ease-in-out; }
+/* their own transitions would start over underneath and lag behind the picture */
+.is-fading *, .is-fading *::before, .is-fading *::after { transition: none !important; }
+
 /* ---------- Header ---------- */
 .brand { display: inline-flex; gap: 8px; align-items: center; margin-right: auto; font-weight: 600; letter-spacing: -.01em; text-decoration: none; }
 .brand img { flex: none; width: 28px; height: 28px; border-radius: 22.5%; box-shadow: 0 0 0 1px var(--hair); } /* the app icon: at this size its thin red lines fill whole pixels, and the hairline closes its dark lower half on a dark page */
@@ -135,7 +140,7 @@ html:not(.js) [data-copy] { display: none; }
   .asks p { padding-right: 0; }
   .footer-grid { grid-template-columns: 1fr 1fr; } .footer-grid > div { grid-column: 1 / -1; } .site-footer li a { display: inline-block; padding: 8px 0; }
 }
-@media (max-width: 349px) { .top .tag { display: none; } }
+@media (max-width: 379px) { .top .tag { display: none; } .top { padding-inline: 16px 6px; } }
 @media (max-height: 559px) and (min-aspect-ratio: 43/50) { .top { min-height: 52px; } }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; transition: none !important; } }
 @media print { .top, .edge, .site-footer { display: none; } }

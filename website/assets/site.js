@@ -51,15 +51,31 @@
     }
   }
 
+  /* Old and new page dissolve into each other as two pictures, so that text, glass and shadows all change together.
+   * How long it takes is in layout.css. Where the browser can't, or "reduce motion" is on, the theme just changes. */
+  function fade(change) {
+    if (!document.startViewTransition || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      change();
+      return;
+    }
+    root.classList.add("is-fading");
+    var clear = function () { root.classList.remove("is-fading"); };
+    /* pressed again halfway: the browser drops the first fade, and the second one owns the class */
+    var mine = (fade.last = document.startViewTransition(change));
+    mine.finished.then(function () { if (fade.last === mine) { clear(); } }, function () { if (fade.last === mine) { clear(); } });
+  }
+
   function initThemeToggle() {
     var buttons = document.querySelectorAll(".theme-toggle");
     Array.prototype.forEach.call(buttons, function (button) {
       syncToggle(button);
       button.addEventListener("click", function () {
         var next = effectiveTheme() === "dark" ? "light" : "dark";
-        root.setAttribute("data-theme", next);
         storeTheme(next);
-        Array.prototype.forEach.call(buttons, syncToggle);
+        fade(function () {
+          root.setAttribute("data-theme", next);
+          Array.prototype.forEach.call(buttons, syncToggle);
+        });
       });
     });
     if (window.matchMedia) {

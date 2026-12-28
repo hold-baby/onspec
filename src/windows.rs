@@ -231,6 +231,8 @@ struct SettingsWindow {
     frame: watch::Sender<Arc<SettingsFrame>>,
     /// 上次看到的「菜单栏切过几次开机启动」：变了就重查系统状态。
     login_changes: u64,
+    /// 上次查授权时的 `Ruler::permission_grants`。
+    grants: u64,
 }
 
 /// 开着的欢迎窗。
@@ -241,6 +243,8 @@ struct WelcomeWindow {
     frame: watch::Sender<Arc<WelcomeFrame>>,
     /// 上次看到的采集状态：变了就重查授权（授权在复查到之后才会启动采集）。
     capture: CaptureStatus,
+    /// 上次查授权时的 `Ruler::permission_grants`。
+    grants: u64,
 }
 
 /// 切走时降到普通层级，保持窗口可见；从系统设置等应用回来时再重查授权。
@@ -422,7 +426,8 @@ impl Windows {
         hosted.window.makeKeyAndOrderFront(None);
         ruler.settings_opened(Some(hosted.window.clone()));
         let login_changes = ruler.login_changes();
-        self.settings = Some(SettingsWindow { hosted, _delegate: delegate, ui, frame, login_changes });
+        let grants = ruler.permission_grants();
+        self.settings = Some(SettingsWindow { hosted, _delegate: delegate, ui, frame, login_changes, grants });
     }
 
     /// 打开欢迎窗（已经开着就拿到前面）。
@@ -451,7 +456,8 @@ impl Windows {
         hosted.window.makeKeyAndOrderFront(None);
         ruler.welcome_opened(Some(hosted.window.clone()), previous);
         let capture = CaptureStatus::of(ruler);
-        self.welcome = Some(WelcomeWindow { hosted, _delegate: delegate, ui, frame, capture });
+        let grants = ruler.permission_grants();
+        self.welcome = Some(WelcomeWindow { hosted, _delegate: delegate, ui, frame, capture, grants });
     }
 
     /// 设置窗、欢迎窗发来的操作。
@@ -539,7 +545,7 @@ impl Windows {
                 open.ui.asked = true;
                 // 「系统设置」是普通层级，不降下来会被这个窗口挡住
                 mac::set_welcome_window_raised(&open.hosted.window, false);
-                mac::open_screen_recording_settings();
+                ruler.ask_permission();
             }
             WelcomeAction::Relaunch => {
                 log::info!("欢迎窗：重新启动");
@@ -588,12 +594,18 @@ impl Windows {
                 open.login_changes = changes;
                 open.ui.system.login = login_item::status();
             }
+            let grants = ruler.permission_grants();
+            if grants != open.grants {
+                open.grants = grants;
+                open.ui.system.screen_recording = mac::screen_capture_access(false);
+            }
             bridge::publish(&open.frame, SettingsFrame { lang, model: settings_model_for(ruler, &open.ui) });
         }
         if let Some(open) = &mut self.welcome {
             let capture = CaptureStatus::of(ruler);
-            if capture != open.capture {
-                open.capture = capture;
+            let grants = ruler.permission_grants();
+            if capture != open.capture || grants != open.grants {
+                (open.capture, open.grants) = (capture, grants);
                 open.ui.granted = mac::screen_capture_access(false);
             }
             bridge::publish(&open.frame, WelcomeFrame { lang, model: welcome_model(ruler, &open.ui) });

@@ -4,17 +4,20 @@
   "use strict";
   var $ = function (s, r) { return (r || document).querySelector(s); }, all = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
 
-  /* Download: some browsers (Chrome, Edge) can say which chip and which macOS this Mac has. The matching side is
-   * marked. Others say nothing, and the note under the two explains where to look. */
+  /* Download: some browsers (Chrome, Edge) can say which chip this Mac has. The matching side is marked. Others say
+   * nothing, and the note under the two explains where to look. */
   var chips = $("[data-chips]"), agent = navigator.userAgentData;
   if (chips && agent && agent.platform === "macOS" && agent.getHighEntropyValues) {
-    agent.getHighEntropyValues(["architecture", "platformVersion"]).then(function (mac) {
+    agent.getHighEntropyValues(["architecture"]).then(function (mac) {
       var mine = $('[data-chip="' + mac.architecture + '"]', chips);
-      if (mine) all(".chip", chips).forEach(function (c) { $(".here", c).hidden = c !== mine; });
-      var version = parseInt(mac.platformVersion, 10), row = version >= 15 ? "15" : version === 14 ? "14" : "";
-      all("[data-systems] > [data-from]").forEach(function (d) { $(".here", d).hidden = d.dataset.from !== row; });
+      if (mine) all("[data-chip]", chips).forEach(function (c) { $(".here", c).hidden = c !== mine; });
     }, function () {});
   }
+
+  /* Download: a link to one of the questions opens it. */
+  function reveal() { var e = location.hash && document.getElementById(location.hash.slice(1)); if (e && e.tagName === "DETAILS") { e.open = true; e.scrollIntoView({ block: "start" }); } }
+  window.addEventListener("hashchange", reveal);
+  reveal();
 
   /* Changelog: one long mark on the ruler per release, made from the releases below, once there are two. */
   var marks = $(".marks"), releases = all(".release");

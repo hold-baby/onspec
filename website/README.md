@@ -31,7 +31,7 @@ Every page has an absolute `<link rel="canonical">` and `hreflang` alternates (`
 | English | Chinese | Contents |
 |---|---|---|
 | `index.html` | `zh/index.html` | A sheet of glass lands on a running page, finds a button 2 px out and comes apart into five tools you can try; a recording of the app; four numbers; 12 features vs xScope 4 / PixelSnap 2, one row each with details, and the shortcut list; FAQ; download |
-| `download.html` | `zh/download.html` | The install line, system requirements, DMG links, first open of an unsigned DMG install, permission, update / uninstall, build from source |
+| `download.html` | `zh/download.html` | The install line and the two DMGs on one sheet of glass; under it, folded away: first open of a DMG install, permission, uninstall, build from source |
 | `changelog.html` | `zh/changelog.html` | User-facing release notes; `make release` takes each release's GitHub notes from here (anchor `id="v0-1-0"` style) |
 | `privacy.html` | `zh/privacy.html` | Privacy policy |
 | `support.html` | `zh/support.html` | GitHub Issues, diagnostics export, troubleshooting FAQ |
@@ -39,19 +39,19 @@ Every page has an absolute `<link rel="canonical">` and `hreflang` alternates (`
 
 The license is Apache-2.0; the footer links to `LICENSE` in the repository instead of a terms page.
 
-Shared files, on every page: `assets/tokens.css` (colors, light / dark via `prefers-color-scheme` + `data-theme`; the page's side margin), `assets/layout.css` (base, header, buttons, the glass slab, the ruler edge, questions, footer), `assets/site.js` (theme toggle stored in `localStorage` under `onspec-theme`, mobile menu, language list, header background, copy buttons), `assets/favicon.svg` (the tab icon, and the logo in the header and footer). Change a color, the header or a button there and every page follows.
+Shared files, on every page: `assets/tokens.css` (colors, light / dark via `prefers-color-scheme` + `data-theme`; the page's side margin), `assets/layout.css` (base, header, buttons, the glass slab, the ruler edge, questions, footer), `assets/site.js` (theme toggle stored in `localStorage` under `onspec-theme`, dissolving from one theme to the other with a view transition, mobile menu, language list, header background, copy buttons), `assets/favicon.svg` (the tab icon, and the logo in the header and footer). Change a color, the header or a button there and every page follows.
 
 After those, the home page loads `assets/pane.css`; all other pages load `assets/sections.css` and, except privacy and 404, `assets/pages.js`:
 
 | Page | What `pages.js` adds |
 |---|---|
-| Download | Browsers that can say which chip and macOS version the Mac has (Chrome, Edge) get "This Mac" on the matching DMG. Nothing is sent anywhere; other browsers see the note on where to look |
+| Download | Browsers that can say which chip the Mac has (Chrome, Edge) get "This Mac" on the matching DMG. Nothing is sent anywhere; other browsers see the note on where to look |
 | Changelog | Once there are two releases, the ruler of versions at the top, made from the `<article class="release">` blocks: a new release only needs its article |
 | Support | The search over questions and answers |
 
 Without JavaScript these are simply absent and everything stays readable.
 
-The header and footer are repeated in every page (no templating). When changing navigation, update all 10 files (`404.html` has neither) and re-run the link checker. Keep each English page and its `zh/` twin paragraph for paragraph in step.
+The GitHub mark in the header links to the repository. The header and footer are repeated in every page (no templating). When changing navigation, update all 10 files (`404.html` has neither) and re-run the link checker. Keep each English page and its `zh/` twin paragraph for paragraph in step.
 
 English is the site's own language and the default (`x-default`); Chinese is one translation of it. A page shows no other language, except in the list behind the globe in the header, where English comes first and each language goes by its own name. Another translation gets its own folder, a line in that list on every page, and its `hreflang` links here and in `sitemap.xml`.
 
