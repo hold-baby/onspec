@@ -163,7 +163,8 @@ if ! git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null; then
   git tag "$TAG"
 fi
 # 先推提交和 tag，再建 Release：Pages 要部署出带新版本号的 appcast.json，老用户才会收到更新提示
-git push origin HEAD "$TAG"
+# 写明推到 main：在别的分支、工作区里发布时也一样
+git push origin HEAD:main "$TAG"
 
 gh release create "$TAG" dist/Onspec-apple-silicon.dmg dist/Onspec-intel.dmg --title "Onspec ${VERSION}" --notes-file "$NOTES"
 echo "==> ${TAG} 已发布：https://github.com/hold-baby/onspec/releases/tag/${TAG}"
