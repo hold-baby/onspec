@@ -35,6 +35,7 @@ pub(super) fn build(
     content: &SCShareableContent,
     requests: &[Request],
     exclude_windows: &[u32],
+    keep_windows: &[u32],
     initial: u32,
 ) -> Result<Capture> {
     let displays = unsafe { content.displays() };
@@ -46,6 +47,8 @@ pub(super) fn build(
         log::warn!("采集流里找不到本应用的全部窗口，放大镜里可能出现参考线本身");
     }
 
+    let kept: Vec<_> =
+        unsafe { content.windows() }.iter().filter(|w| keep_windows.contains(&unsafe { w.windowID() })).collect();
     let mut targets = Vec::new();
     for request in requests {
         let Some(display) = displays.iter().find(|d| unsafe { d.displayID() } == request.display_id) else {
@@ -53,13 +56,13 @@ pub(super) fn build(
             continue;
         };
         let filter = unsafe {
-            // 优先按应用排除：之后新建的窗口（工具栏等）也自动排除；找不到本应用时按窗口号排除
+            // 优先按应用排除：之后新建的窗口（工具栏等）也自动排除，只留下 `kept`；找不到本应用时按窗口号排除
             match &own_app {
                 Some(app) => SCContentFilter::initWithDisplay_excludingApplications_exceptingWindows(
                     SCContentFilter::alloc(),
                     &display,
                     &NSArray::from_retained_slice(std::slice::from_ref(app)),
-                    &NSArray::new(),
+                    &NSArray::from_retained_slice(&kept),
                 ),
                 _ => SCContentFilter::initWithDisplay_excludingWindows(
                     SCContentFilter::alloc(),

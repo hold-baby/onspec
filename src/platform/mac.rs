@@ -97,6 +97,9 @@ fn main_display_height() -> f64 {
 const OVERLAY_LEVEL: isize = 101;
 /// 工具栏的窗口层级：比覆盖层高一级，编辑工具接管鼠标时也点得到。
 const TOOLBAR_LEVEL: isize = OVERLAY_LEVEL + 1;
+/// 设置窗口、欢迎窗平时的层级：在覆盖层下面，参考线、测距这些能画到它们上面，和对别的应用一样；
+/// 仍高于菜单栏以下的一切。什么时候要提到覆盖层上面见 `Ruler::sync_own_windows`。
+const OWN_WINDOW_LEVEL: isize = OVERLAY_LEVEL - 1;
 /// 输入框、文字标注的输入条：在覆盖层和工具栏之上，截图压暗、参考线、标注都盖不住它。
 pub(crate) const DIALOG_LEVEL: isize = TOOLBAR_LEVEL + 1;
 
@@ -585,13 +588,12 @@ pub(crate) fn hand_front_back(previous: Option<Retained<objc2_app_kit::NSRunning
     }
 }
 
-/// 设置窗口：层级与工具栏相同，高于覆盖层，编辑工具接管鼠标时也点得到；
-/// 应用转到后台时自动隐藏，免得一直压在别的应用上面（再打开设置时随应用激活重新出现）。
+/// 设置窗口：层级见 `OWN_WINDOW_LEVEL`；应用转到后台时自动隐藏，免得一直压在别的应用上面（再打开设置时随应用激活重新出现）。
 ///
 /// 标题栏透明、内容铺满整个窗口：红绿灯落在侧栏顶上，页名由内容自己画在右侧顶部。
 pub fn configure_settings_window(ns_window: &NSWindow) {
     use objc2_app_kit::{NSTitlebarSeparatorStyle, NSToolbar, NSWindowTitleVisibility, NSWindowToolbarStyle};
-    ns_window.setLevel(TOOLBAR_LEVEL);
+    ns_window.setLevel(OWN_WINDOW_LEVEL);
     ns_window.setHidesOnDeactivate(true);
     ns_window.setStyleMask(ns_window.styleMask() | NSWindowStyleMask::FullSizeContentView);
     ns_window.setTitlebarAppearsTransparent(true);
@@ -605,26 +607,35 @@ pub fn configure_settings_window(ns_window: &NSWindow) {
     ns_window.setBackgroundColor(Some(&objc2_app_kit::NSColor::colorWithSRGBRed_green_blue_alpha(r, g, b, 1.0)));
 }
 
-/// 欢迎窗：层级同设置窗口（编辑工具接管鼠标时也点得到），但切到「系统设置」去授权时不能自己藏起来，
+/// 欢迎窗：层级同设置窗口，但切到「系统设置」去授权时不能自己藏起来，
 /// 不然用户回来找不到它；去授权时由调用方临时降到普通层级（`set_welcome_window_raised`）。
 pub fn configure_welcome_window(ns_window: &NSWindow) {
-    ns_window.setLevel(TOOLBAR_LEVEL);
+    ns_window.setLevel(OWN_WINDOW_LEVEL);
     ns_window.setHidesOnDeactivate(false);
 }
 
 /// 临时把欢迎窗降到普通层级：「系统设置」是普通层级，不降的话会被欢迎窗挡住。
+/// 升回来时，已经在覆盖层上面的不动。
 pub fn set_welcome_window_raised(window: &NSWindow, raised: bool) {
-    window.setLevel(if raised { TOOLBAR_LEVEL } else { 0 });
+    if !raised {
+        window.setLevel(0);
+    } else if window.level() < OWN_WINDOW_LEVEL {
+        window.setLevel(OWN_WINDOW_LEVEL);
+    }
 }
 
-/// 截图时把设置窗口、欢迎窗压到覆盖层下面：它们平时比覆盖层高，会挡住选区、抢走点击。
-/// 仍高于菜单栏以下的一切，看上去位置不变。返回原来的层级；本来就在下面的不动，返回 None。
-pub fn lower_below_overlay(window: &NSWindow) -> Option<isize> {
+/// 自己的窗口（设置、欢迎）放到覆盖层上面还是下面。降到普通层级的（见 `set_welcome_window_raised`）不动。
+pub fn set_above_overlay(window: &NSWindow, above: bool) {
+    let want = if above { TOOLBAR_LEVEL } else { OWN_WINDOW_LEVEL };
     let level = window.level();
-    (level >= OVERLAY_LEVEL).then(|| {
-        window.setLevel(OVERLAY_LEVEL - 1);
-        level
-    })
+    if level >= OWN_WINDOW_LEVEL && level != want {
+        window.setLevel(want);
+    }
+}
+
+/// 自己的窗口（设置、欢迎）正显示着、压在普通应用上面时的位置；藏着、降到普通层级时为 None。
+pub fn floating_frame(window: &NSWindow) -> Option<Rect> {
+    (window.isVisible() && window.level() >= OWN_WINDOW_LEVEL).then(|| window_frame(window))
 }
 
 /// 当前前台应用（不是自己时）。打开设置窗口前记下，关掉后把焦点还给它。

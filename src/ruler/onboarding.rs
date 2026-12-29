@@ -158,6 +158,7 @@ impl Ruler {
 
     /// 打开欢迎窗（已经开着就拿到前面）。由驱动层在这次更新结束后开：开窗口时会立即画一帧，那时要读 Ruler。
     pub(super) fn open_welcome(&mut self) {
+        self.show_own_over_capture();
         self.effects.push(Effect::OpenWelcome);
     }
 

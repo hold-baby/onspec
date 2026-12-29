@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Check that every relative href/src in website/**/*.html points at an existing file.
 
-Also checks that `page.html#fragment` and in-page `#fragment` links name an id that
+Links name pages without ".html" (GitHub Pages serves download.html at /download); one that has it is an error.
+
+Also checks that `page#fragment` and in-page `#fragment` links name an id that
 exists in the target page. Standard library only.
 
 Usage:  python3 scripts/check-links.py        (exit code 1 when anything is broken)
@@ -12,6 +14,7 @@ from html.parser import HTMLParser
 from urllib.parse import unquote, urlsplit
 
 ROOT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "website")
+SITE = "https://hold-baby.github.io/onspec/"
 SKIP_SCHEMES = ("http:", "https:", "mailto:", "tel:", "data:", "javascript:")
 LINK_ATTRS = {"href", "src"}
 
@@ -58,6 +61,9 @@ def check():
     for page in pages:
         rel_page = os.path.relpath(page, ROOT)
         for line, attr, value in parse(page, cache).links:
+            if urlsplit(value).path.endswith(".html") and (value.startswith(SITE) or not urlsplit(value).scheme):
+                errors.append(f"{rel_page}:{line}: {attr}={value!r} should not end in .html")
+                continue
             if not value or value.lower().startswith(SKIP_SCHEMES) or value.startswith("//"):
                 continue
             parts = urlsplit(value)
@@ -66,6 +72,8 @@ def check():
                 target = os.path.normpath(os.path.join(os.path.dirname(page), unquote(parts.path)))
                 if os.path.isdir(target):
                     target = os.path.join(target, "index.html")
+                elif not os.path.exists(target) and os.path.isfile(target + ".html"):
+                    target += ".html"
             else:
                 target = page
             if not target.startswith(ROOT + os.sep) and target != ROOT:

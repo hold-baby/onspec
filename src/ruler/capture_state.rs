@@ -128,6 +128,8 @@ pub(super) struct StreamUpkeep {
     quick_rebuilt: bool,
     /// 已经为这块系统没列出的显示器重建过一次（见 `Capture::lacks_target`）：同一块不再反复重建。
     rebuilt_for_missing: Option<u32>,
+    /// 眼下这一路流里留着的自己的窗口（设置窗口、欢迎窗）：开关了窗口就要重建，否则吸附的是窗口底下的画面。
+    own: Vec<u32>,
 }
 
 impl Default for StreamUpkeep {
@@ -143,6 +145,7 @@ impl Default for StreamUpkeep {
             replayd_at: None,
             quick_rebuilt: false,
             rebuilt_for_missing: None,
+            own: Vec::new(),
         }
     }
 }
@@ -367,7 +370,9 @@ impl Ruler {
             .map_or(0, |s| s.display_id);
         self.stream.has_frame = false;
         self.stream.pause.new_session();
-        self.capture = CaptureState::Starting(Capture::start(requests, windows.collect(), initial));
+        let windows = windows.collect();
+        self.stream.own = self.own_window_numbers();
+        self.capture = CaptureState::Starting(Capture::start(requests, windows, self.stream.own.clone(), initial));
     }
 
     /// replayd 在漏流：再起一路就多漏一路、录屏指示一直亮，所以不起流，提示用户重启 replayd。
@@ -471,6 +476,12 @@ impl Ruler {
                 self.stop_capture();
             }
             return;
+        }
+        if matches!(self.capture, CaptureState::Starting(_) | CaptureState::Ready(_))
+            && self.stream.own != self.own_window_numbers()
+        {
+            log::info!("设置窗口或欢迎窗开关了，重建采集");
+            self.stop_capture();
         }
         self.stream.idle_at = None;
         if let CaptureState::Stopping(stopping) = &mut self.capture {

@@ -10,10 +10,12 @@ use objc2::rc::Retained;
 use objc2::runtime::{NSObject, ProtocolObject};
 use objc2::{MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
 use objc2_app_kit::{
-    NSControlStateValueMixed, NSControlStateValueOff, NSControlStateValueOn, NSEventModifierFlags, NSImage, NSMenu,
-    NSMenuDelegate, NSMenuItem, NSStatusBar, NSStatusItem, NSVariableStatusItemLength,
+    NSBezierPath, NSColor, NSControlStateValueMixed, NSControlStateValueOff, NSControlStateValueOn,
+    NSEventModifierFlags, NSGraphicsContext, NSImage, NSMenu, NSMenuDelegate, NSMenuItem, NSStatusBar, NSStatusItem,
+    NSVariableStatusItemLength,
 };
-use objc2_foundation::{NSObjectProtocol, NSString};
+use objc2_core_graphics::{CGBlendMode, CGContext};
+use objc2_foundation::{NSObjectProtocol, NSPoint, NSRect, NSSize, NSString};
 
 use crate::platform::hotkeys::Command;
 use crate::platform::login_item::{self, LoginState};
@@ -341,6 +343,48 @@ impl MenuTarget {
     }
 }
 
+/// 菜单栏图标：App 图标（`bundle/icon/make-icon.swift`）的单色版，深色方块上的刻度和十字线镂空。
+/// 18pt 下放不下那么多刻度，每边只留四根。模板图：颜色由系统按菜单栏深浅上。
+fn icon() -> Retained<NSImage> {
+    const SIDE: f64 = 18.0;
+    /// 方块离图边 1pt，圆角和边长的比例同 App 图标。
+    const BODY: (f64, f64) = (1.0, 16.0);
+    const RADIUS: f64 = 3.6;
+    /// 十字线交点。线都是 1pt 宽、落在半点上，1x 的屏上也清楚。
+    const CROSS: f64 = 11.5;
+    let draw = block2::RcBlock::new(|_: NSRect| -> objc2::runtime::Bool {
+        let Some(context) = NSGraphicsContext::currentContext().map(|c| c.CGContext()) else { return false.into() };
+        let square = |x: f64, side: f64| NSRect::new(NSPoint::new(x, x), NSSize::new(side, side));
+        let line = |path: &NSBezierPath, from: (f64, f64), to: (f64, f64)| {
+            path.moveToPoint(NSPoint::new(from.0, from.1));
+            path.lineToPoint(NSPoint::new(to.0, to.1));
+        };
+        // 镂空只作用在这一层里，不会擦掉菜单栏
+        // SAFETY：不带附加选项，没有要满足类型约定的字典。
+        unsafe { CGContext::begin_transparency_layer(Some(&context), None) };
+        NSColor::blackColor().set();
+        NSBezierPath::bezierPathWithRoundedRect_xRadius_yRadius(square(BODY.0, BODY.1), RADIUS, RADIUS).fill();
+        CGContext::set_blend_mode(Some(&context), CGBlendMode::Clear);
+        let (ticks, cross) = (NSBezierPath::new(), NSBezierPath::new());
+        for (at, len) in [(5.5, 3.0), (8.5, 2.0), (11.5, 3.0), (14.5, 2.0)] {
+            line(&ticks, (at, BODY.0), (at, BODY.0 + len));
+            line(&ticks, (BODY.0, at), (BODY.0 + len, at));
+        }
+        ticks.stroke();
+        line(&cross, (CROSS, 6.0), (CROSS, BODY.0 + BODY.1));
+        line(&cross, (6.0, CROSS), (BODY.0 + BODY.1, CROSS));
+        cross.stroke();
+        NSBezierPath::bezierPathWithOvalInRect(square(CROSS - 2.5, 5.0)).fill();
+        CGContext::set_blend_mode(Some(&context), CGBlendMode::Normal);
+        NSBezierPath::bezierPathWithOvalInRect(square(CROSS - 1.1, 2.2)).fill();
+        CGContext::end_transparency_layer(Some(&context));
+        true.into()
+    });
+    let image = NSImage::imageWithSize_flipped_drawingHandler(NSSize::new(SIDE, SIDE), true, &draw);
+    image.setTemplate(true);
+    image
+}
+
 pub struct StatusItem {
     item: Retained<NSStatusItem>,
     menu: Retained<NSMenu>,
@@ -362,14 +406,9 @@ impl StatusItem {
         let item = NSStatusBar::systemStatusBar().statusItemWithLength(NSVariableStatusItemLength);
         if let Some(button) = item.button(mtm) {
             let name = NSString::from_str("Onspec");
-            match NSImage::imageWithSystemSymbolName_accessibilityDescription(&NSString::from_str("ruler"), Some(&name))
-            {
-                Some(image) => {
-                    image.setTemplate(true);
-                    button.setImage(Some(&image));
-                }
-                None => button.setTitle(&NSString::from_str("px")),
-            }
+            let image = icon();
+            image.setAccessibilityDescription(Some(&name));
+            button.setImage(Some(&image));
             button.setToolTip(Some(&name));
         }
         let menu = NSMenu::new(mtm);
@@ -527,6 +566,24 @@ mod tests {
 
     fn find(entries: &[Entry], command: MenuCommand) -> &MenuItem {
         items(entries).into_iter().find(|i| i.command.as_ref() == Some(&command)).expect("菜单里应该有这一项")
+    }
+
+    /// 菜单栏图标和 App 图标是同一个造型：深色方块，刻度和十字线镂空，交点实心。
+    #[test]
+    fn the_icon_is_the_app_icon_in_one_color() {
+        let image = icon();
+        assert!(image.isTemplate());
+        let tiff = image.TIFFRepresentation().expect("画得出来");
+        let bitmap = objc2_app_kit::NSBitmapImageRep::imageRepWithData(&tiff).expect("是位图");
+        let scale = bitmap.pixelsWide() as f64 / image.size().width;
+        let alpha = |x: f64, y: f64| {
+            bitmap.colorAtX_y((x * scale) as isize, (y * scale) as isize).expect("在图里").alphaComponent()
+        };
+        assert!(alpha(7.0, 7.0) > 0.9, "方块");
+        assert!(alpha(11.5, 11.5) > 0.7, "交点");
+        assert!(alpha(11.5, 15.5) < 0.1 && alpha(15.5, 11.5) < 0.1, "十字线");
+        assert!(alpha(5.5, 2.5) < 0.1 && alpha(2.5, 5.5) < 0.1, "刻度");
+        assert!(alpha(0.2, 0.2) < 0.1, "圆角外");
     }
 
     #[test]

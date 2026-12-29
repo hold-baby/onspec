@@ -5,7 +5,7 @@ Static site for Onspec, published with GitHub Pages at <https://hold-baby.github
 ## Run locally
 
 ```bash
-make site    # python3 -m http.server 8787 --bind 127.0.0.1 --directory website
+make site    # scripts/serve-site.py: like GitHub Pages, /download answers with download.html
 # open http://127.0.0.1:8787/        (English)
 #      http://127.0.0.1:8787/zh/     (Chinese)
 ```
@@ -18,7 +18,7 @@ make site    # python3 -m http.server 8787 --bind 127.0.0.1 --directory website
 make site-check    # python3 scripts/check-links.py
 ```
 
-Parses every `.html` under `website/` and checks that each relative `href` / `src` resolves to an existing file, and that `page.html#id` / `#id` fragments exist. External links (`http(s):`, `mailto:`, `tel:`, `data:`) are not checked. Exits 1 on any broken link.
+Parses every `.html` under `website/` and checks that each relative `href` / `src` resolves to an existing file, that `page#id` / `#id` fragments exist, and that no link to our own pages ends in `.html`. External links (`http(s):`, `mailto:`, `tel:`, `data:`) are not checked. Exits 1 on any broken link.
 
 ## Deploy
 
@@ -27,6 +27,8 @@ Parses every `.html` under `website/` and checks that each relative `href` / `sr
 Every page has an absolute `<link rel="canonical">` and `hreflang` alternates (`en`, `zh-Hans`, `x-default`) under the Pages base URL. The Open Graph tags, `sitemap.xml` and the `<base>` in `404.html` use the same base. If the site ever moves, update all of them. A project site can't serve its own `robots.txt`, so submit `sitemap.xml` to search engines by hand.
 
 ## Pages
+
+Addresses carry no `.html`: link to `download`, `zh/support`, `./` for the home page. GitHub Pages serves `download.html` at `/download`. The old `.html` addresses keep working (installed copies of Onspec open them), and `site.js` drops the ending from the address bar.
 
 | English | Chinese | Contents |
 |---|---|---|
@@ -51,7 +53,7 @@ After those, the home page loads `assets/pane.css`; all other pages load `assets
 
 Without JavaScript these are simply absent and everything stays readable.
 
-The GitHub mark in the header links to the repository. The header and footer are repeated in every page (no templating). When changing navigation, update all 10 files (`404.html` has neither) and re-run the link checker. Keep each English page and its `zh/` twin paragraph for paragraph in step.
+The tools in the header are, in order: language, theme, and the GitHub mark, which links to the repository. The header and footer are repeated in every page (no templating). When changing navigation, update all 10 files (`404.html` has neither) and re-run the link checker. Keep each English page and its `zh/` twin paragraph for paragraph in step.
 
 English is the site's own language and the default (`x-default`); Chinese is one translation of it. A page shows no other language, except in the list behind the globe in the header, where English comes first and each language goes by its own name. Another translation gets its own folder, a line in that list on every page, and its `hreflang` links here and in `sitemap.xml`.
 
@@ -102,7 +104,7 @@ oxipng -o max -s website/assets/favicon.png   # optional
 `appcast.json` is what the app checks once a day, from `https://hold-baby.github.io/onspec/appcast.json`:
 
 ```json
-{"version": "0.1.0", "url": "https://hold-baby.github.io/onspec/download.html", "notes": {"zh": "…", "en": "…"}}
+{"version": "0.1.0", "url": "https://hold-baby.github.io/onspec/download", "notes": {"zh": "…", "en": "…"}}
 ```
 
 Before a release, write the version's entries in both changelogs and the `notes` here by hand and commit them. `make release` (see `bundle/release.sh`) then writes `version` into this file, commits it, pushes the commit and the tag (which redeploys Pages, so existing users see the update), and creates the GitHub Release with both DMGs attached. The `url` must be on the same host as the feed and use https, or the app ignores it; `make release` refuses to start when it isn't. Only builds made with `ONSPEC_APPCAST_URL` set check for updates, so local `make dev` / `make install` builds never hit the network.

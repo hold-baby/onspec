@@ -334,12 +334,12 @@ impl Capture {
     }
 
     /// 异步准备采集，先对准 `initial` 这块屏；取到结果后调用 `begin` 才启动。
-    /// `exclude_windows` 是本应用覆盖窗口的 windowNumber。
-    pub fn start(requests: Vec<Request>, exclude_windows: Vec<u32>, initial: u32) -> Pending {
+    /// `exclude_windows` 是本应用覆盖窗口的 windowNumber，`keep_windows` 是本应用里照样要采集的窗口（设置窗口、欢迎窗）。
+    pub fn start(requests: Vec<Request>, exclude_windows: Vec<u32>, keep_windows: Vec<u32>, initial: u32) -> Pending {
         let (tx, rx) = mpsc::channel::<Result<Handoff>>();
         let block = RcBlock::new(move |content: *mut SCShareableContent, error: *mut NSError| {
             let result = match unsafe { content.as_ref() } {
-                Some(content) => build(content, &requests, &exclude_windows, initial).map(Handoff),
+                Some(content) => build(content, &requests, &exclude_windows, &keep_windows, initial).map(Handoff),
                 None => Err(anyhow!(crate::msg!(
                     "读取可采集内容失败：{}",
                     "Couldn't get the screen content: {}",

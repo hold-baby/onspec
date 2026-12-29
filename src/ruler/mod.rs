@@ -762,6 +762,7 @@ impl Ruler {
         self.follow_capture_target();
         self.update_analysis();
         self.refresh_difference();
+        self.sync_own_windows();
         self.sync_click_through();
         // 只在画面相关的状态变了时重画（放大镜按像素指纹判断）
         Tick { running: true, redraw: before != self.view_key() }

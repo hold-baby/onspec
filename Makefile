@@ -29,7 +29,7 @@ icon: ## 重新生成 bundle/AppIcon.icns（改了 bundle/icon/make-icon.swift �
 	bundle/icon/make-icns.sh
 
 site: ## 本地打开官网 http://127.0.0.1:8787/（中文 /zh/）
-	python3 -m http.server 8787 --bind 127.0.0.1 --directory website
+	python3 scripts/serve-site.py 8787
 
 site-check: ## 检查官网所有站内链接和锚点
 	python3 scripts/check-links.py

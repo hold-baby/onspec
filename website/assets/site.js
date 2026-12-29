@@ -25,6 +25,11 @@
     }
   }
 
+  /* Pages go by their name alone. Old links and bookmarks with ".html" still open; only the address is tidied. */
+  if (/\.html$/.test(location.pathname) && /^http/.test(location.protocol)) {
+    history.replaceState(null, "", location.pathname.replace(/(\/)index\.html$|\.html$/, "$1") + location.search + location.hash);
+  }
+
   var stored = readStoredTheme();
   if (stored) {
     root.setAttribute("data-theme", stored);

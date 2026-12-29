@@ -19,7 +19,7 @@ use crate::platform::status_item::{self, MenuCommand, MenuState, StatusItem};
 #[derive(Default)]
 pub struct Shell {
     status: Option<StatusItem>,
-    /// 设置窗口开着：它的 NSWindow（截图时临时压到覆盖层下面、选文件夹时临时降层级）。
+    /// 设置窗口开着：它的 NSWindow。
     settings_ns: Option<Retained<NSWindow>>,
     settings_open: bool,
     /// 打开设置前的前台应用：关掉设置后把焦点还给它。
@@ -253,8 +253,7 @@ impl Ruler {
 
     /// 打开设置窗口并翻到 `page`（欢迎窗「全部快捷键」用）。
     pub fn open_settings_page(&mut self, page: Option<Page>) {
-        // 截图时设置窗口被压在覆盖层下面：要看它，先提回来
-        self.raise_own_windows();
+        self.show_own_over_capture();
         self.effects.push(Effect::OpenSettings(page));
     }
 
@@ -272,6 +271,55 @@ impl Ruler {
     pub fn settings_opened(&mut self, ns: Option<Retained<NSWindow>>) {
         self.shell.settings_open = true;
         self.shell.settings_ns = ns;
+    }
+
+    /// 要打开设置窗口或欢迎窗：正在截图的话，它们得在冻结的画面上面才看得见。
+    pub(super) fn show_own_over_capture(&mut self) {
+        if let Some(region) = self.region.as_mut() {
+            region.own_on_top = true;
+        }
+    }
+
+    /// 设置窗口、欢迎窗平时在覆盖层下面，参考线等能画在它们上面。两种情况要提到上面：
+    /// 截图时特意打开的；被设计稿、钉图压住的，不然看不见也点不到（按着 ⌥ 放线时除外）。
+    pub(super) fn sync_own_windows(&self) {
+        let lines = self.drag.is_some() || (self.alt_over_own_window() && self.placing_axis().is_some());
+        for window in self.own_windows() {
+            let above = match &self.region {
+                Some(region) => region.own_on_top,
+                None => !lines && self.covered_by_design(mac::window_frame(window)),
+            };
+            mac::set_above_overlay(window, above);
+        }
+    }
+
+    /// 全局坐标里的 `frame` 有没有被显示着的设计稿、钉图压住。
+    fn covered_by_design(&self, frame: mac::Rect) -> bool {
+        self.visible
+            && self.designs.iter().filter(|d| d.visible).any(|d| {
+                let Some(screen) = self.screens.iter().find(|s| s.key == d.display) else { return false };
+                let r = d.rect();
+                let (x, y) = (screen.frame.x + r.x as f64, screen.frame.y + r.y as f64);
+                x < frame.x + frame.w && frame.x < x + r.w as f64 && y < frame.y + frame.h && frame.y < y + r.h as f64
+            })
+    }
+
+    /// 按着 ⌥，要在设置窗口上也放线、拖线；录快捷键时 ⌥ 是要录的键，不算。
+    fn alt_over_own_window(&self) -> bool {
+        let recording = self.hotkeys.as_ref().is_some_and(|h| h.suspended());
+        self.visible && self.mods.alt && !self.mods.ctrl && !recording
+    }
+
+    /// 光标在设置窗口、欢迎窗上，这时鼠标归窗口（和在工具栏上一样）。例外：按着 ⌥ 放线、正在截图、
+    /// 正拖着东西，或者光标落在画在窗口上面的图片按钮、晾衣绳上。
+    pub(super) fn pointer_on_own_window(&self, global: (f64, f64), at: Option<super::Pointer>) -> bool {
+        if self.region.is_some() || self.dragging() || self.alt_over_own_window() {
+            return false;
+        }
+        self.own_windows().filter_map(|w| mac::floating_frame(w)).any(|f| f.contains(global))
+            && !at.is_some_and(|p| {
+                self.design_wants_mouse(p.screen, p.local) || self.line_hit(p.screen, p.local).is_some()
+            })
     }
 
     /// 设置窗口关了：交出该把焦点还给谁。
@@ -297,6 +345,10 @@ impl Ruler {
     /// 用户可能要截的自己的窗口：设置窗口、欢迎窗。
     pub(super) fn own_windows(&self) -> impl Iterator<Item = &Retained<NSWindow>> {
         self.shell.settings_ns.iter().chain(self.welcome_window())
+    }
+
+    pub(super) fn own_window_numbers(&self) -> Vec<u32> {
+        self.own_windows().map(|w| mac::window_number(w)).collect()
     }
 
     /// 选文件夹框开着：覆盖层全部穿透、编辑快捷键让出来（同打开设计稿时）。已经有一个框开着时返回 false。
@@ -453,7 +505,7 @@ impl Ruler {
                     Some(settings_model::Effect::Update) => self.download_update(),
                     Some(settings_model::Effect::OpenQuickStart) => self.open_welcome(),
                     Some(settings_model::Effect::OpenWebsite) => mac::open_url(&website("")),
-                    Some(settings_model::Effect::OpenSupport) => mac::open_url(&website("support.html")),
+                    Some(settings_model::Effect::OpenSupport) => mac::open_url(&website("support")),
                     Some(settings_model::Effect::ExportDiagnostics) => self.export_diagnostics(),
                     Some(settings_model::Effect::OpenLicenses) => self.open_third_party_licenses(),
                 }

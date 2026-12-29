@@ -93,7 +93,7 @@ fn region() -> RegionCapture {
         guides_before: None,
         guide_press: None,
         own: Vec::new(),
-        lowered: Vec::new(),
+        own_on_top: false,
     }
 }
 

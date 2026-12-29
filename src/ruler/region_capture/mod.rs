@@ -11,8 +11,6 @@ use std::time::{Duration, Instant};
 
 use crate::model::geom::Cursor;
 use anyhow::{Result, anyhow};
-use objc2::rc::Retained;
-use objc2_app_kit::NSWindow;
 
 use super::RectPt;
 use super::annotate::PanelItem;
@@ -111,8 +109,8 @@ pub struct RegionCapture {
     guide_press: Option<((f32, f32), Placement)>,
     /// 能截的自己的窗口（设置窗口、欢迎窗）的窗口号。
     own: Vec<u32>,
-    /// 其中被临时压到覆盖层下面的，和它们原来的层级：退出时放回去。
-    lowered: Vec<(Retained<NSWindow>, isize)>,
+    /// 截图时又打开了设置窗口或欢迎窗：它们要在冻结的画面上面（见 `Ruler::sync_own_windows`）。
+    pub(super) own_on_top: bool,
 }
 
 /// 截图模式里一步撤销存的东西：这张截图上的全部标注，和参考线。
@@ -380,9 +378,7 @@ impl Ruler {
         let phase = preselected.unwrap_or(Phase::Hover { target: None });
         let requested_at = Instant::now();
         let windows = mac::on_screen_windows();
-        let own: Vec<u32> = self.own_windows().map(|w| mac::window_number(w)).collect();
-        let lowered =
-            self.own_windows().filter_map(|w| mac::lower_below_overlay(w).map(|level| (w.clone(), level))).collect();
+        let own: Vec<u32> = self.own_window_numbers();
         let pending = self
             .screens
             .iter()
@@ -417,7 +413,7 @@ impl Ruler {
             guides_before: None,
             guide_press: None,
             own,
-            lowered,
+            own_on_top: false,
         });
         log::info!(
             "进入截图模式{}{}",
@@ -487,7 +483,6 @@ impl Ruler {
         self.finish_text_entry(true);
         if self.capturing() {
             self.end_drag();
-            self.raise_own_windows();
         }
         if let Some(state) = self.region.take() {
             self.placement = None;
@@ -503,14 +498,6 @@ impl Ruler {
             log::info!("退出截图模式（{}）", if state.was_visible { "显示" } else { "回到隐藏" });
             self.sync_keys();
             self.touch();
-        }
-    }
-
-    /// 把截图时压下去的设置窗口、欢迎窗放回原来的层级。
-    pub(super) fn raise_own_windows(&mut self) {
-        let Some(region) = self.region.as_mut() else { return };
-        for (window, level) in region.lowered.drain(..) {
-            window.setLevel(level);
         }
     }
 

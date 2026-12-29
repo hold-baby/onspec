@@ -352,6 +352,11 @@ impl Hotkeys {
         }
     }
 
+    /// 正在录键。
+    pub fn suspended(&self) -> bool {
+        self.suspended
+    }
+
     /// 录键期间暂停所有快捷键，结束后按最新配置恢复。
     pub fn suspend(&mut self, on: bool) {
         if self.suspended == on {

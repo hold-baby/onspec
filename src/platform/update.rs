@@ -137,7 +137,7 @@ mod tests {
         assert!(!newer("0.6.0", "0.5.9"));
         assert!(!newer("1.0.0", "garbage"));
         let feed = "https://hold-baby.github.io/onspec/appcast.json";
-        let with = |v: &str| format!(r#"{{"version":"{v}","url":"https://hold-baby.github.io/onspec/download.html"}}"#);
+        let with = |v: &str| format!(r#"{{"version":"{v}","url":"https://hold-baby.github.io/onspec/download"}}"#);
         assert!(parse(&with("0.6.0"), feed).is_ok());
         for bad in ["", "0.6.0-beta.2", "免费领取 99.0", "1..0", "1.2.3.4.5", "999999999999999999999"] {
             assert!(parse(&with(bad), feed).is_err(), "{bad}");
@@ -147,7 +147,8 @@ mod tests {
     #[test]
     fn download_page_must_be_on_the_appcast_host() {
         let feed = "https://hold-baby.github.io/onspec/appcast.json";
-        let ok = r#"{"version":"0.6.0","url":"https://hold-baby.github.io/onspec/download.html","notes":{"zh":"新","en":"New"}}"#;
+        let ok =
+            r#"{"version":"0.6.0","url":"https://hold-baby.github.io/onspec/download","notes":{"zh":"新","en":"New"}}"#;
         let cast = parse(ok, feed).unwrap();
         assert_eq!((cast.version.as_str(), cast.notes.en.as_str()), ("0.6.0", "New"));
         let elsewhere = r#"{"version":"0.6.0","url":"https://evil.example/download"}"#;
@@ -158,9 +159,9 @@ mod tests {
         assert!(parse(backslash, feed).is_err(), "浏览器把反斜杠当斜杠，主机其实是 evil.example");
         let spaced = r#"{"version":"0.6.0","url":"https://hold-baby.github.io /x"}"#;
         assert!(parse(spaced, feed).is_err());
-        let plain = r#"{"version":"0.6.0","url":"http://hold-baby.github.io/onspec/download.html"}"#;
+        let plain = r#"{"version":"0.6.0","url":"http://hold-baby.github.io/onspec/download"}"#;
         assert!(parse(plain, feed).is_err(), "线上必须 https");
-        let local = r#"{"version":"0.6.0","url":"http://127.0.0.1:8787/download.html"}"#;
+        let local = r#"{"version":"0.6.0","url":"http://127.0.0.1:8787/download"}"#;
         assert!(parse(local, "http://127.0.0.1:8787/appcast.json").is_ok(), "本机调试允许 http");
         assert!(parse(r#"{"version":"","url":"https://hold-baby.github.io/onspec/"}"#, feed).is_err());
         assert!(parse("not json", feed).is_err());

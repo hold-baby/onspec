@@ -25,6 +25,8 @@ pub(super) struct InputTrack {
     pub(super) virtual_cursor: Option<((f64, f64), (f64, f64))>,
     /// 截图模式用双击或工具条按钮确认后，双击的第二下不能落到退出后的工具上（竖线工具会在那里放一条线）。
     pub(super) swallow_double: bool,
+    /// 光标在设置窗口、欢迎窗上，鼠标归它们（见 `Ruler::pointer_on_own_window`）。
+    pub(super) on_own_window: bool,
     /// 上一轮系统累计的鼠标按下次数（`mac::mouse_down_count`），用来发现穿透出去的点击。
     pub(super) mouse_downs: Option<u32>,
     /// 本轮 tick 里菜单栏菜单开着或刚关：这时的点击是在操作菜单。
@@ -55,8 +57,10 @@ impl Ruler {
             self.input.last_cursor = real;
             self.note_activity();
         }
-        // 光标在工具栏上时，对覆盖层来说相当于不在任何屏幕上
-        let pointer = if self.toolbar.over { None } else { self.locate(global) };
+        // 光标在工具栏、设置窗口上时，对覆盖层来说相当于不在任何屏幕上
+        let at = self.locate(global);
+        self.input.on_own_window = self.pointer_on_own_window(global, at);
+        let pointer = at.filter(|_| !self.toolbar.over && !self.input.on_own_window);
         if pointer != self.pointer {
             self.input.last_motion = Some(std::time::Instant::now());
         }
@@ -242,12 +246,9 @@ impl Ruler {
         true
     }
 
-    /// 决定每块屏的窗口接管还是穿透鼠标；只在变化时调 AppKit。
-    pub(super) fn sync_click_through(&mut self) {
-        let pointer_screen = self.pointer.map(|p| p.screen);
-        // 光标在 Onspec 自己的菜单栏图标上（且没在拖东西）时让点击穿过去：覆盖层层级比菜单栏高，接管的话点不到它。
-        // 只让这一个图标，不让整条菜单栏：外接屏上的全屏应用，顶部那条是应用自己的内容
-        let dragging = self.drag.is_some()
+    /// 鼠标正按着拖东西：线、框、图片、照片、标注或选区。
+    pub(super) fn dragging(&self) -> bool {
+        self.drag.is_some()
             || self.box_tool.start.is_some()
             || self.box_tool.edit.is_some()
             || self.design_load.drag.is_some()
@@ -256,7 +257,15 @@ impl Ruler {
             || matches!(
                 self.region_phase(),
                 Some(super::Phase::Drawing { .. } | super::Phase::Selected { grab: Some(_), .. })
-            );
+            )
+    }
+
+    /// 决定每块屏的窗口接管还是穿透鼠标；只在变化时调 AppKit。
+    pub(super) fn sync_click_through(&mut self) {
+        let pointer_screen = self.pointer.map(|p| p.screen);
+        // 光标在 Onspec 自己的菜单栏图标上（且没在拖东西）时让点击穿过去：覆盖层层级比菜单栏高，接管的话点不到它。
+        // 只让这一个图标，不让整条菜单栏：外接屏上的全屏应用，顶部那条是应用自己的内容
+        let dragging = self.dragging();
         let icon = self.status_icon_frame().filter(|_| !dragging);
         let over_icon = self.pointer.zip(icon).map(|(p, f)| {
             let frame = self.screens[p.screen].frame;
@@ -275,10 +284,12 @@ impl Ruler {
         let active = self.visible && !self.picking;
         let line_grabbed = self.line_grabbed() && !self.picking;
         let placing = self.placing_axis().is_some();
+        let on_own_window = self.input.on_own_window;
         for (index, screen) in self.screens.iter_mut().enumerate() {
             let here = pointer_screen == Some(index);
             let on_icon = over_icon.is_some_and(|(s, inside)| s == index && inside);
             let capture = !on_icon
+                && !on_own_window
                 && match (active, editing) {
                     // 标注藏着时绳子还在：只接绳上的点击和拖动
                     (false, _) => line_grabbed || (here && on_line),
