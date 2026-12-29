@@ -48,6 +48,7 @@ pub enum Key {
     Language,
     ToolbarShown,
     ToolbarDirection,
+    ToolbarPosition,
     ScreenRecording,
     CheckUpdates,
     CheckNow,
@@ -288,6 +289,12 @@ pub const ITEMS: &[Item] = &[
         T::new("工具栏方向", "Toolbar direction"),
         Control::Choice(&[T::new("横排", "Horizontal"), T::new("竖排", "Vertical")]),
     ),
+    item(
+        Key::ToolbarPosition,
+        INTERFACE,
+        T::new("工具栏位置（找不到时挪回主屏顶部）", "Toolbar position (brings a lost toolbar back)"),
+        Control::Button,
+    ),
     item(Key::ScreenRecording, PERMISSION, T::new("屏幕录制", "Screen Recording"), Control::Button),
     item(
         Key::QuickStart,
@@ -333,7 +340,7 @@ impl Row {
     }
 }
 
-/// 系统那边的状态：不在存档里，窗口打开、拿到焦点、从菜单栏切过开机启动时重查。
+/// 系统那边的状态：不在存档里，窗口打开、拿到焦点时重查。
 #[derive(Clone, Debug, PartialEq)]
 pub struct SystemState {
     pub login: LoginState,
@@ -426,6 +433,7 @@ pub fn row(key: Key, s: &Settings, system: &SystemState) -> Option<Row> {
         (Key::AnnotateWeight, _) => index(Some(s.annotate_weight)),
         (Key::ToolbarShown, _) => Some(Row::new(Value::Bool(!s.toolbar_hidden))),
         (Key::ToolbarDirection, _) => index(Some(usize::from(s.toolbar_vertical))),
+        (Key::ToolbarPosition, _) => button(crate::tr!("移回主屏", "Move to Main Display")),
         (Key::ScreenRecording, _) => Some(Row {
             note: Some(
                 if system.screen_recording {
@@ -483,8 +491,10 @@ pub enum Effect {
     OpenLoginItemsSettings,
     PickExportFolder,
     OpenScreenRecording,
-    /// 检查更新；已经查到新版本时打开下载页。
+    /// 检查更新；已经查到新版本时下载安装。
     Update,
+    /// 显示、展开工具栏并挪回主屏顶部居中。
+    RecallToolbar,
     OpenQuickStart,
     OpenWebsite,
     OpenSupport,
@@ -560,6 +570,7 @@ pub fn apply(key: Key, s: &Settings, system: &SystemState, edit: Edit) -> (Setti
         (Key::ToolbarDirection, Edit::Pick(i)) => out.toolbar_vertical = i == 1,
         (Key::ScreenRecording, Edit::Press) => effect = Some(Effect::OpenScreenRecording),
         (Key::CheckNow, Edit::Press) => effect = Some(Effect::Update),
+        (Key::ToolbarPosition, Edit::Press) => effect = Some(Effect::RecallToolbar),
         (Key::QuickStart, Edit::Press) => effect = Some(Effect::OpenQuickStart),
         (Key::Website, Edit::Press) => effect = Some(Effect::OpenWebsite),
         (Key::Support, Edit::Press) => effect = Some(Effect::OpenSupport),
@@ -807,7 +818,12 @@ pub fn settings_model_for(r: &Ruler, ui: &SettingsUi) -> SettingsModel {
         if item.key == Key::CheckNow {
             row.note = Some(match r.update_available() {
                 Some(version) => {
-                    row.value = Value::Button(crate::tr!("下载新版本", "Download"));
+                    row.enabled = !r.updating();
+                    row.value = Value::Button(if r.updating() {
+                        crate::tr!("正在更新…", "Updating…")
+                    } else {
+                        crate::tr!("更新", "Update")
+                    });
                     crate::trf!("现在是 {}，有新版本 {version}", "You have {}. {version} is available", crate::VERSION)
                 }
                 None => crate::VERSION.to_owned(),

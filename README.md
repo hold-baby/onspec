@@ -18,7 +18,7 @@ It downloads the latest release for your Mac's chip, puts Onspec in Applications
 
 Then allow Onspec under System Settings ▸ Privacy & Security ▸ Screen Recording (called *Screen & System Audio Recording* on macOS 15) when it asks.
 
-**Update:** when a new version is out, Onspec shows a notice; run the same line again. Guides and settings are kept. Release builds are ad-hoc signed, so macOS may ask for Screen Recording again after an update: toggle Onspec off and on there, or remove it and add it again. Automatic update checks can be turned off in Settings.
+**Update:** when a new version is out, Onspec shows a notice; choose **Update to Onspec x.y.z** in the menu bar icon's menu and it downloads, checks and installs it, then reopens. Before 0.1.3, or if that fails, run the same line again. Guides and settings are kept. Release builds are ad-hoc signed, so you need to allow Screen Recording again after an update; Onspec opens a window for that. Automatic update checks can be turned off in Settings.
 
 Options go in front of `bash`: `ONSPEC_VERSION=0.1.0` installs that version, `ONSPEC_INSTALL_DIR=~/Applications` installs somewhere else.
 
@@ -62,7 +62,7 @@ make release    # maintainers: build both DMGs, bump website/appcast.json, tag a
 - **Grids**: 8pt and 4pt squares, 12-column and 44pt row grids, also inside a selected box; guides snap to grid lines.
 - **Capture**: F1 (or ⌃⌥S) freezes the screen and highlights the element, window or screen under the cursor, or drag any region with edge snapping; draw shapes, arrows, pixelation, text and numbered steps with `1`–`9`; copy, save, or pin it as a design overlay. ⇧F1 saves the display under the cursor straight to a file, ⌃⌥⇧S captures the previous region again.
 - **Recent Pins**: Open **Recent Pins** from the Onspec menu bar icon to reopen any of the last 20 pins on the current display. They are kept in `~/Library/Application Support/Onspec/pins/`.
-- **Clothesline**: every capture (copied, saved or pinned) lifts off the screen as a small print, flies up and is clipped to a rope at the top: the last 8, kept across restarts. Move the cursor along the rope to magnify the prints; the size and time are written on the one you point at. Click one and it grows onto the screen at full size, or pull until the clip pops and drop it where you want, as many as you like; right-click to copy the original; hover for ✕ to take it down. Drag the rope to move it, even to another display (drop it near the top center to put it back); right-click the rope to hide it, and bring it back with **Show Clothesline** in the menu bar menu. The wooden bead at the end of the rope gathers the prints into a small stack; click the stack to spread them out again. With **Reduce Motion** on in System Settings, nothing flies, swings or magnifies. It hides in capture mode and in editing tools other than Design overlay. Copies live in `~/Library/Application Support/Onspec/line/`; turn off **Hang captures on it** in Settings ▸ Capture & Annotate to stop keeping them.
+- **Clothesline**: every capture (copied, saved or pinned) lifts off the screen as a small print, flies up and is clipped to a rope at the top: the last 8, kept across restarts. Move the cursor along the rope to magnify the prints; the size and time are written on the one you point at. Click one and it grows onto the screen at full size, or pull until the clip pops and drop it where you want, as many as you like; right-click to copy the original; hover for ✕ to take it down. Drag the rope to move it, even to another display (drop it near the top center to put it back); right-click the rope to hide it, and bring it back in Settings ▸ Capture & Annotate. The wooden bead at the end of the rope gathers the prints into a small stack; click the stack to spread them out again. With **Reduce Motion** on in System Settings, nothing flies, swings or magnifies. It hides in capture mode and in editing tools other than Design overlay. Copies live in `~/Library/Application Support/Onspec/line/`; turn off **Hang captures on it** in Settings ▸ Capture & Annotate to stop keeping them.
 - **Text recognition (OCR)**: F4 (or ⌃⌥T) recognizes the text in a region with Apple's Vision (English and Chinese), keeping multi-column layouts apart; ⇧F4 copies it right away.
 - **On-screen annotations**: the Annotate tool (`N`, ⌃⌥A) draws rectangles, ellipses, lines, arrows, pen, highlighter, pixelation, text and numbered steps right on the screen. ⌘⌫ clears all annotations and leaves guides and boxes alone.
 - **Undo and persistence**: ⌘Z / ⇧⌘Z; guides, boxes and pinned measurements are saved per display and come back after a restart.
@@ -176,7 +176,7 @@ open -g "onspec://capture"
 ## Privacy
 
 - No analytics, telemetry or accounts. Screen pixels and captures are processed on your Mac and never uploaded.
-- The only network access is the update check: release builds periodically fetch `https://hold-baby.github.io/onspec/appcast.json` (a version number and a download page URL; no usage data is sent). Turn off **Check for updates automatically** in Settings to fetch it only when you choose **Check for Updates…** from the menu. Builds from source never check.
+- The only network access is for updates: release builds periodically fetch `https://hold-baby.github.io/onspec/appcast.json` (a version number, a download page URL and checksums; no usage data is sent), and download the new version from GitHub Releases when you choose to update. Turn off **Check for updates automatically** in Settings to fetch it only when you click **Check Now** there. Builds from source never check.
 - Onspec needs Screen Recording only. It doesn't need Accessibility or Input Monitoring.
 - Data file: `~/Library/Application Support/Onspec/guides.json`; the last 20 pins and last 8 captures are kept next to it in `pins/` and `line/`; log: `~/Library/Logs/Onspec.log`.
 
@@ -229,7 +229,7 @@ Code comments, logs and the [Chinese README](README.zh-CN.md) are in Simplified 
 | `src/ruler/region_confirm.rs` | Capture mode confirm: hand the area to copy, save, OCR or pin; repeat the last area |
 | `src/ruler/color_pick.rs` | Color commands: copy, switch format, contrast color, magnifier readout |
 | `src/ruler/shell.rs` | Menu bar commands, opening Settings and returning focus, applying Settings window actions, quitting (closing file panels, timeout fallback) |
-| `src/ruler/updater.rs` | Periodic update checks and the update menu items |
+| `src/ruler/updater.rs` | Periodic update checks, and installing an update when the user asks |
 | `src/ruler/onboarding.rs` | First launch and Screen Recording permission: welcome window, permission re-checks, diagnostics export |
 | `src/model/welcome_model.rs` | Welcome window model: permission / capture status, buttons, core shortcuts (unit-tested) |
 | `src/platform/diagnostics.rs` | Exports logs, data file, system and display info as a zip on the Desktop |
@@ -273,6 +273,7 @@ Code comments, logs and the [Chinese README](README.zh-CN.md) are in Simplified 
 | `src/model/shortcuts.rs` | Shortcut table: defaults, stored and displayed forms, conflict checks (pure, unit-tested) |
 | `src/model/url_scheme.rs` | `onspec://` links: parsing (unit-tested), queued for the next tick |
 | `src/platform/update.rs` | Update check: fetch and validate the appcast, compare versions |
+| `src/platform/update_install.rs` | Installing an update: download, verify, swap the app |
 | `src/i18n.rs` | Bilingual UI strings (`tr!` / `trf!` / `msg!`) |
 | `src/model/store.rs` | Persistence (lenient per-field parsing) |
 | `src/log.rs` | Logging to the terminal and the log file |
@@ -284,6 +285,6 @@ Code comments, logs and the [Chinese README](README.zh-CN.md) are in Simplified 
 
 ## License
 
-Onspec is licensed under the [Apache License 2.0](LICENSE); see [NOTICE](NOTICE). The app bundles third-party components whose notices ship inside it (`Contents/Resources/THIRD-PARTY-LICENSES.txt`, also under menu bar icon ▸ Third-Party Licenses…), and Lucide icons under the ISC license.
+Onspec is licensed under the [Apache License 2.0](LICENSE); see [NOTICE](NOTICE). The app bundles third-party components whose notices ship inside it (`Contents/Resources/THIRD-PARTY-LICENSES.txt`, also under Settings ▸ About), and Lucide icons under the ISC license.
 
 Bug reports and suggestions: [GitHub Issues](https://github.com/hold-baby/onspec/issues).

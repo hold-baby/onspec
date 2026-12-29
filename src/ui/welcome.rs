@@ -1,4 +1,4 @@
-//! 欢迎窗的 NSH 根组件：首次启动自动打开，之后从菜单栏图标 › 快速上手 打开。讲清楚屏幕录制授权和几个核心快捷键，
+//! 欢迎窗的 NSH 根组件：首次启动自动打开，之后从设置 › 关于 › 快速上手 打开。讲清楚屏幕录制授权和几个核心快捷键，
 //! 「开始使用」切到竖线工具。照着主线程发来的 `WelcomeModel` 画，点击和 ⌘W 转成 `WelcomeAction` 发回主线程。
 //! 授权状态一变，那一块的字换成新的淡入，下面的内容跟着滑过去（`rearranged`）。
 
@@ -133,7 +133,7 @@ fn body(model: &WelcomeModel, act: &Act) -> Vec<AnyElement> {
             .items_center()
             .justify_between()
             .child(label(
-                tr!("以后从菜单栏图标 › 快速上手 再打开", "Reopen from the menu bar icon › Quick Start"),
+                tr!("以后从设置 › 关于 › 快速上手 再打开", "Reopen from Settings › About › Quick Start"),
                 11.0,
                 DIM,
             ))
@@ -157,8 +157,8 @@ fn permission(model: &WelcomeModel, act: &Act) -> AnyElement {
             tr!("已授权，但屏幕采集没能启动", "Allowed, but screen capture didn't start"),
             WARN,
             Some(tr!(
-                "重新启动 Onspec 通常能解决；还不行请从菜单栏图标导出诊断信息发给开发者。",
-                "Restarting Onspec usually fixes it. If not, export diagnostics from the menu bar icon and send them to us."
+                "重新启动 Onspec 通常能解决；还不行请在设置 › 关于里导出诊断信息发给开发者。",
+                "Restarting Onspec usually fixes it. If not, export diagnostics from Settings › About and send them to us."
             )),
         ),
         Permission::Denied => (

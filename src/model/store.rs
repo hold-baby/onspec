@@ -96,7 +96,7 @@ pub struct Settings {
     pub clothesline: bool,
     /// 晾衣绳收起，照片叠成一小沓。
     pub clothesline_folded: bool,
-    /// 晾衣绳整个藏起来；截图照样往上挂，从菜单栏或设置里再打开。
+    /// 晾衣绳整个藏起来；截图照样往上挂，从设置里再打开。
     pub clothesline_hidden: bool,
     /// 用户拖到的位置；None 为默认位置（工具栏所在屏的顶部居中，让开工具栏）。
     pub clothesline_at: Option<LineAt>,

@@ -104,7 +104,7 @@ oxipng -o max -s website/assets/favicon.png   # optional
 `appcast.json` is what the app checks once a day, from `https://hold-baby.github.io/onspec/appcast.json`:
 
 ```json
-{"version": "0.1.0", "url": "https://hold-baby.github.io/onspec/download", "notes": {"zh": "…", "en": "…"}}
+{"version": "0.1.0", "url": "https://hold-baby.github.io/onspec/download", "sha256": {"apple-silicon": "…", "intel": "…"}, "notes": {"zh": "…", "en": "…"}}
 ```
 
-Before a release, write the version's entries in both changelogs and the `notes` here by hand and commit them. `make release` (see `bundle/release.sh`) then writes `version` into this file, commits it, pushes the commit and the tag (which redeploys Pages, so existing users see the update), and creates the GitHub Release with both DMGs attached. The `url` must be on the same host as the feed and use https, or the app ignores it; `make release` refuses to start when it isn't. Only builds made with `ONSPEC_APPCAST_URL` set check for updates, so local `make dev` / `make install` builds never hit the network.
+Before a release, write the version's entries in both changelogs and the `notes` here by hand and commit them. `make release` (see `bundle/release.sh`) then writes `version` and the DMGs' `sha256` into this file, commits it, pushes the tag, creates the GitHub Release with both DMGs attached, and pushes the commit last: that redeploys Pages, and existing users can then update right away. The app downloads `Onspec-<chip>.dmg` from the release of that version and refuses it when the checksum differs. The `url` must be on the same host as the feed and use https, or the app ignores it; `make release` refuses to start when it isn't. Only builds made with `ONSPEC_APPCAST_URL` set check for updates, so local `make dev` / `make install` builds never hit the network.

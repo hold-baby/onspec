@@ -315,7 +315,7 @@ impl Ruler {
         }
     }
 
-    /// 藏起 / 显示整根绳（右键绳子、菜单栏）。藏着时截图照样往上挂。
+    /// 藏起 / 显示整根绳（右键绳子）。藏着时截图照样往上挂。
     pub(super) fn set_line_shown(&mut self, shown: bool) {
         self.cancel_line_drag();
         self.settings.clothesline_hidden = !shown;
@@ -329,8 +329,8 @@ impl Ruler {
         if !shown {
             self.toast_for(
                 crate::tr!(
-                    "晾衣绳已隐藏，截图照样往上挂；菜单栏图标 › 显示晾衣绳 可以再打开",
-                    "Clothesline hidden. Captures still hang on it; bring it back from the menu bar icon › Show Clothesline"
+                    "晾衣绳已隐藏，截图照样往上挂；在设置 › 截图与标注 里可以再打开",
+                    "Clothesline hidden. Captures still hang on it; bring it back in Settings › Capture & Annotate"
                 ),
                 Duration::from_secs(4),
             );

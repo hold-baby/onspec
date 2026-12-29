@@ -16,3 +16,4 @@ pub mod status_item;
 pub mod text_input;
 pub mod text_panel;
 pub mod update;
+pub mod update_install;

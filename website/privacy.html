@@ -49,7 +49,7 @@
   <main id="main">
     <section class="page-head short" aria-labelledby="page-title">
       <h1 id="page-title">Privacy policy</h1>
-      <p>Short version: Onspec has no account and collects nothing about you or your screen, the website tracks nothing, and the only request the app makes is an optional update check.</p>
+      <p>Short version: Onspec has no account and collects nothing about you or your screen, the website tracks nothing, and the app goes online only for updates: an optional check, and the download when you ask for it.</p>
       <p class="fine">Last updated 2026-12-24</p>
     </section>
 
@@ -58,13 +58,13 @@
       <div class="text">
         <ul>
           <li><strong>No account, no analytics, no telemetry, no crash reporting.</strong> The app contains no tracking code. Onspec is open source, so you can <a href="https://github.com/hold-baby/onspec" rel="noopener">read the code</a> to check.</li>
-          <li><strong>Update check — the only network request.</strong> Shortly after launch, and then about once a day, Onspec fetches a small file (<code>appcast.json</code>) from this website, hosted on GitHub Pages, to see whether a newer version exists. The request carries only what any web request does: your IP address and a curl user agent with its version. Nothing about you, your Mac or your screen is sent. Turn it off in Settings ▸ General ▸ Check for updates automatically. Onspec never downloads or installs an update by itself — it only tells you, and opens the download page if you ask. The help links in Settings ▸ About open pages of this website in your browser.</li>
+          <li><strong>Updates — the only network requests.</strong> Shortly after launch, and then about once a day, Onspec fetches a small file (<code>appcast.json</code>) from this website, hosted on GitHub Pages, to see whether a newer version exists. The request carries only what any web request does: your IP address and a curl user agent with its version. Nothing about you, your Mac or your screen is sent. Turn it off in Settings ▸ General ▸ Check for updates automatically. Onspec never downloads or installs an update by itself. When you click Update, it downloads the new version from GitHub Releases, checks it, replaces itself and reopens. The help links in Settings ▸ About open pages of this website in your browser.</li>
           <li><strong>Screen pixels stay on your Mac.</strong> Onspec reads the screen (with your Screen Recording permission) to power the magnifier, snapping, measurement and color picking. Pixels read for these are processed in memory and are not stored or transmitted. Images are only written to disk when you capture or pin something, as described next.</li>
           <li><strong>OCR is on-device.</strong> Text recognition uses Apple's Vision framework locally. The image and the recognized text never leave your Mac.</li>
           <li><strong>Screenshots are saved locally</strong> — to the folder you choose, or only to your clipboard.</li>
           <li><strong>Recent captures and pins are kept on your Mac</strong> so you can reopen them: the last 8 captures on the clothesline in <code>~/Library/Application Support/Onspec/line</code>, and the last 20 pins (including text you pin) in <code>~/Library/Application Support/Onspec/pins</code>. Older ones are deleted as new ones arrive, except pins still on screen. You can delete either folder at any time while Onspec is not running.</li>
           <li><strong>Local files.</strong> Guides, boxes, schemes and settings are stored in <code>~/Library/Application Support/Onspec</code>; a log file is kept in <code>~/Library/Logs</code>. The log records the app version, permission state, display setup, errors, the name of the frontmost app, and file paths you use (design mockups, screenshot folder, which contain your user name) — never screen contents. Guides bound to a window store that app's name and window title.</li>
-          <li><strong>Diagnostics are opt-in.</strong> Menu bar icon ▸ Export Diagnostics… creates a zip on your Desktop with the log files, system and display info, and your saved guides file. It goes nowhere unless you attach it to a GitHub issue yourself.</li>
+          <li><strong>Diagnostics are opt-in.</strong> Exporting them in Settings ▸ About creates a zip on your Desktop with the log files, system and display info, and your saved guides file. It goes nowhere unless you attach it to a GitHub issue yourself.</li>
         </ul>
       </div>
     </section>

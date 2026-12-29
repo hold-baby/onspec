@@ -242,15 +242,39 @@ pub fn open_url(url: &str) {
     }
 }
 
+/// 装好更新后重新打开时带的参数：`UPDATED` 是刚更新完，`UPDATED_ASK` 还要重新授权屏幕录制。
+pub const UPDATED: &str = "--updated";
+pub const UPDATED_ASK: &str = "--updated-ask";
+
 /// 本进程退出后重新打开自己：起一个 sh 等本进程结束再 `open` .app。只有以 .app 运行时可用，返回是否起成功。
 /// 屏幕录制授权在某些系统版本上要重启进程才生效，这是兜底。
 pub fn relaunch_after_exit() -> bool {
+    app_bundle().is_some_and(|app| relaunch(&app, None, None))
+}
+
+/// 换好新版之后的重新打开：顺手删掉旧版所在的 `leftovers`。`ask`：原来有屏幕录制授权、而它对新版无效，
+/// 先清掉这条失效的授权，不然系统设置里显示已允许、实际用不了，用户还得自己删了再加。
+pub fn relaunch_updated(leftovers: &std::path::Path, ask: bool) -> bool {
+    app_bundle().is_some_and(|app| relaunch(&app, Some(leftovers), Some(ask)))
+}
+
+fn app_bundle() -> Option<std::path::PathBuf> {
     let bundle = objc2_foundation::NSBundle::mainBundle().bundlePath().to_string();
-    if !bundle.trim_end_matches('/').ends_with(".app") {
-        return false;
-    }
-    let script = r#"while kill -0 "$0" 2>/dev/null; do sleep 0.2; done; open "$1""#;
-    match std::process::Command::new("/bin/sh").args(["-c", script, &std::process::id().to_string(), &bundle]).spawn() {
+    let bundle = bundle.trim_end_matches('/');
+    bundle.ends_with(".app").then(|| bundle.into())
+}
+
+/// `updated`：None 是单纯重新启动，否则是刚换好新版，值是要不要重新授权。
+pub(super) fn relaunch(app: &std::path::Path, leftovers: Option<&std::path::Path>, updated: Option<bool>) -> bool {
+    let script = r#"while kill -0 "$0" 2>/dev/null; do sleep 0.2; done
+if [ -n "$2" ]; then rm -rf "$2"; fi
+if [ "$3" = --updated-ask ]; then /usr/bin/tccutil reset ScreenCapture io.github.hold-baby.onspec >/dev/null 2>&1; fi
+if [ -n "$3" ]; then open "$1" --args "$3"; else open "$1"; fi"#;
+    let flag = updated.map_or("", |ask| if ask { UPDATED_ASK } else { UPDATED });
+    let mut command = std::process::Command::new("/bin/sh");
+    command.args(["-c", script, &std::process::id().to_string()]).arg(app);
+    command.arg(leftovers.map_or("".as_ref(), |dir| dir.as_os_str())).arg(flag);
+    match command.spawn() {
         Ok(_) => true,
         Err(err) => {
             log::error!("起重新启动的进程失败：{err}");

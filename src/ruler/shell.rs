@@ -12,7 +12,7 @@ use crate::host::Effect;
 use crate::model::settings_model::{self, Page, Recording, SettingsAction, SettingsUi, SystemState, WindowOp};
 use crate::model::store::Settings;
 use crate::platform::export::ExportTarget;
-use crate::platform::login_item::{self, LoginState};
+use crate::platform::login_item;
 use crate::platform::mac;
 use crate::platform::status_item::{self, MenuCommand, MenuState, StatusItem};
 
@@ -24,8 +24,6 @@ pub struct Shell {
     settings_open: bool,
     /// 打开设置前的前台应用：关掉设置后把焦点还给它。
     previous_app: Option<Retained<NSRunningApplication>>,
-    /// 从菜单栏切过几次开机启动：设置窗口看到它变了就重查一次系统状态。
-    login_changes: u64,
     /// 上一轮已经提示过的失败键。等所有键组同步结束后再汇总。
     reported_keys: Vec<HotKey>,
     registration_toast_until: Option<std::time::Instant>,
@@ -71,15 +69,9 @@ impl Ruler {
     fn menu_state(&self) -> MenuState {
         MenuState {
             visible: self.visible,
-            tool: self.tool,
-            loupe: self.settings.loupe_on(),
-            has_design: !self.designs.is_empty(),
-            grid_label: self.settings.grid.label(),
-            grid_on: self.settings.grid.is_on(),
-            toolbar_collapsed: self.settings.toolbar_collapsed,
             toolbar_hidden: self.settings.toolbar_hidden,
-            clothesline_shown: self.line_enabled(),
             update: self.update_available(),
+            updating: self.updating(),
         }
     }
 
@@ -104,15 +96,8 @@ impl Ruler {
                 }
                 MenuCommand::OpenRecentPin(path) => self.load_design(path),
                 MenuCommand::ToggleToolbar => self.set_toolbar_hidden(!self.settings.toolbar_hidden),
-                MenuCommand::ToggleClothesline => self.set_line_shown(!self.line_enabled()),
-                MenuCommand::RecallToolbar => self.recall_toolbar(),
                 MenuCommand::OpenSettings => self.open_settings(),
-                MenuCommand::ToggleLogin => self.toggle_login(),
-                MenuCommand::OpenWelcome => self.open_welcome(),
-                MenuCommand::ExportDiagnostics => self.export_diagnostics(),
-                MenuCommand::OpenThirdPartyLicenses => self.open_third_party_licenses(),
-                MenuCommand::CheckUpdates => self.check_updates_now(),
-                MenuCommand::DownloadUpdate => self.download_update(),
+                MenuCommand::InstallUpdate => self.install_update(),
             }
         }
         let entries = status_item::model(&self.menu_state());
@@ -122,7 +107,7 @@ impl Ruler {
         true
     }
 
-    /// 菜单「第三方许可…」：用文本编辑器打开应用包里的声明文件（`bundle/make-app.sh` 生成）。
+    /// 设置里的「第三方许可」：用文本编辑器打开应用包里的声明文件（`bundle/make-app.sh` 生成）。
     /// `cargo run` 出来的裸二进制旁边没有这个文件，只提示一句。
     fn open_third_party_licenses(&mut self) {
         let path = std::env::current_exe()
@@ -338,10 +323,6 @@ impl Ruler {
         self.shell.status.as_ref().and_then(StatusItem::button_frame)
     }
 
-    pub fn login_changes(&self) -> u64 {
-        self.shell.login_changes
-    }
-
     /// 用户可能要截的自己的窗口：设置窗口、欢迎窗。
     pub(super) fn own_windows(&self) -> impl Iterator<Item = &Retained<NSWindow>> {
         self.shell.settings_ns.iter().chain(self.welcome_window())
@@ -502,7 +483,8 @@ impl Ruler {
                     Some(settings_model::Effect::OpenLoginItemsSettings) => login_item::open_system_settings(),
                     Some(settings_model::Effect::PickExportFolder) => return Some(WindowOp::PickExportFolder),
                     Some(settings_model::Effect::OpenScreenRecording) => self.ask_permission(),
-                    Some(settings_model::Effect::Update) => self.download_update(),
+                    Some(settings_model::Effect::Update) => self.install_update(),
+                    Some(settings_model::Effect::RecallToolbar) => self.recall_toolbar(),
                     Some(settings_model::Effect::OpenQuickStart) => self.open_welcome(),
                     Some(settings_model::Effect::OpenWebsite) => mac::open_url(&website("")),
                     Some(settings_model::Effect::OpenSupport) => mac::open_url(&website("support")),
@@ -600,26 +582,6 @@ impl Ruler {
         log::info!("工具栏移回主屏：{to:?}");
         mac::set_window_frame(ns, to);
         self.touch();
-    }
-
-    fn toggle_login(&mut self) {
-        let result = match login_item::status() {
-            LoginState::Unavailable(reason) => Err(anyhow::anyhow!(reason)),
-            LoginState::NeedsApproval => {
-                login_item::open_system_settings();
-                Ok(LoginState::NeedsApproval)
-            }
-            LoginState::On => login_item::set(false),
-            LoginState::Off => login_item::set(true),
-        };
-        self.shell.login_changes += 1;
-        match result {
-            Ok(state) => self.toast(crate::trf!("开机启动：{}", "Open at Login: {}", state.label())),
-            Err(err) => {
-                log::warn!("开机启动设置失败：{err:#}", err = crate::i18n::Zh(&err));
-                self.toast(crate::trf!("开机启动设置失败：{err}", "Couldn't change Open at Login: {err}"));
-            }
-        }
     }
 }
 

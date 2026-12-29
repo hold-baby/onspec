@@ -33,7 +33,7 @@ use crate::ui::overlay::{OverlayProps, OverlayRoot};
 use crate::ui::settings::{SettingsProps, SettingsRoot};
 use crate::ui::toolbar::{ToolbarProps, ToolbarRoot};
 use crate::ui::welcome::{WelcomeProps, WelcomeRoot};
-use crate::{model::toolbar_model, platform::line_window::LineWindow, platform::login_item, platform::mac};
+use crate::{model::toolbar_model, platform::line_window::LineWindow, platform::mac};
 
 /// 设置窗、欢迎窗的尺寸（逻辑点）。
 const SETTINGS_SIZE: (f64, f64) = (780.0, 620.0);
@@ -230,8 +230,6 @@ struct SettingsWindow {
     _delegate: Retained<WindowDelegate>,
     ui: SettingsUi,
     frame: watch::Sender<Arc<SettingsFrame>>,
-    /// 上次看到的「菜单栏切过几次开机启动」：变了就重查系统状态。
-    login_changes: u64,
     /// 上次查授权时的 `Ruler::permission_grants`。
     grants: u64,
 }
@@ -426,9 +424,8 @@ impl Windows {
         mac::configure_settings_window(&hosted.window);
         hosted.window.makeKeyAndOrderFront(None);
         ruler.settings_opened(Some(hosted.window.clone()));
-        let login_changes = ruler.login_changes();
         let grants = ruler.permission_grants();
-        self.settings = Some(SettingsWindow { hosted, _delegate: delegate, ui, frame, login_changes, grants });
+        self.settings = Some(SettingsWindow { hosted, _delegate: delegate, ui, frame, grants });
     }
 
     /// 打开欢迎窗（已经开着就拿到前面）。
@@ -589,12 +586,6 @@ impl Windows {
         }
         self.lang = Some(lang);
         if let Some(open) = &mut self.settings {
-            // 从菜单栏切了开机启动：系统状态只在这时重查，不跟着每次重画查
-            let changes = ruler.login_changes();
-            if changes != open.login_changes {
-                open.login_changes = changes;
-                open.ui.system.login = login_item::status();
-            }
             let grants = ruler.permission_grants();
             if grants != open.grants {
                 open.grants = grants;

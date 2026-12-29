@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # 对外发布（开源版，发到 GitHub Releases）：
 #   检查 → lint / 测试 / 文案 / 官网链接 → 构建（编进更新检查地址）→ 每种芯片打一个 DMG
-#   → 把版本号写进 website/appcast.json 并提交 → 打 tag v<版本> → 推送提交和 tag（GitHub Pages 随之更新 appcast）
-#   → gh release create 上传 Onspec-apple-silicon.dmg 和 Onspec-intel.dmg，说明取自 website/changelog.html 里这一版的条目。
+#   → 把版本号和安装包的 SHA-256 写进 website/appcast.json 并提交 → 打 tag v<版本> 并推送
+#   → gh release create 上传 Onspec-apple-silicon.dmg 和 Onspec-intel.dmg，说明取自 website/changelog.html 里这一版的条目
+#   → 推送提交（GitHub Pages 随之更新 appcast，老用户收到更新）。
 #
 # 发布前先做好并提交：Cargo.toml 升版本号；website/changelog.html 和 website/zh/changelog.html 写好这一版
-# （锚点 id="v0-1-0" 这种，日期改成发布当天）；website/appcast.json 的 notes 改成这一版的说明。脚本只改 appcast.json 的 version。
+# （锚点 id="v0-1-0" 这种，日期改成发布当天）；website/appcast.json 的 notes 改成这一版的说明。脚本只改 appcast.json 的 version 和 sha256。
 #
 # 签名：没有 Developer ID，默认 ad-hoc 签名（hardened runtime 照开），也不公证。用 website/install.sh 安装的不受影响
 # （curl 下载的文件没有隔离标记）；自己下载 DMG 安装的，第一次打开时 macOS 会拦：macOS 15 要到 系统设置 ▸ 隐私与安全性 ▸ 仍要打开；macOS 14 在「应用程序」里右键 Onspec ▸ 打开。
@@ -144,14 +145,17 @@ mkdir -p "$SYMBOLS"
 cp target/aarch64-apple-darwin/release/onspec "$SYMBOLS/aarch64"
 cp target/x86_64-apple-darwin/release/onspec "$SYMBOLS/x86_64"
 
-# 版本号直接写进 appcast.json（app 按它判断有没有新版本）；只有改了才提交，中途失败后重跑不会卡在空提交上
+# 版本号和安装包的校验值写进 appcast.json（app 按它判断有没有新版本、下载的对不对）；只有改了才提交，中途失败后重跑不会卡在空提交上
 python3 - "$APPCAST" "$VERSION" <<'PY'
-import json, sys
+import hashlib, json, sys
 
 path, version = sys.argv[1], sys.argv[2]
 cast = json.load(open(path, encoding="utf-8"))
-# 只留约定的三个字段（version、url、notes）
-cast = {"version": version, "url": cast["url"], "notes": cast["notes"]}
+sha256 = {
+    chip: hashlib.sha256(open(f"dist/Onspec-{chip}.dmg", "rb").read()).hexdigest() for chip in ("apple-silicon", "intel")
+}
+# 只留约定的字段
+cast = {"version": version, "url": cast["url"], "sha256": sha256, "notes": cast["notes"]}
 with open(path, "w", encoding="utf-8") as out:
     json.dump(cast, out, ensure_ascii=False, indent=2)
     out.write("\n")
@@ -162,10 +166,10 @@ fi
 if ! git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null; then
   git tag "$TAG"
 fi
-# 先推提交和 tag，再建 Release：Pages 要部署出带新版本号的 appcast.json，老用户才会收到更新提示
-# 写明推到 main：在别的分支、工作区里发布时也一样
-git push origin HEAD:main "$TAG"
-
+# 先推 tag、建 Release，最后才推提交：Pages 一部署，老用户就会收到更新、点了就下载，那时安装包必须已经在了
+git push origin "$TAG"
 gh release create "$TAG" dist/Onspec-apple-silicon.dmg dist/Onspec-intel.dmg --title "Onspec ${VERSION}" --notes-file "$NOTES"
+# 写明推到 main：在别的分支、工作区里发布时也一样
+git push origin HEAD:main
 echo "==> ${TAG} 已发布：https://github.com/hold-baby/onspec/releases/tag/${TAG}"
 echo "    ${SYMBOLS}/ 别删：这一版的崩溃日志要靠它还原"

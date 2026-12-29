@@ -748,7 +748,9 @@ impl Ruler {
         self.flush_if_idle();
         self.poll_toolbar();
         self.poll_pending_design();
-        self.poll_updates();
+        if !self.poll_updates() {
+            return quit;
+        }
         self.poll_region_freeze();
         self.poll_export();
         self.poll_text_entry();

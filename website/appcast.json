@@ -2,7 +2,7 @@
   "version": "0.1.2",
   "url": "https://hold-baby.github.io/onspec/download",
   "notes": {
-    "zh": "按住 ⌥ 放的线能盖住设置窗了，菜单栏图标和 App 图标一致。升级后可能要重新授权一次屏幕录制。",
-    "en": "Lines placed with ⌥ now show over the Settings window, and the menu bar icon matches the app icon. You may need to allow Screen Recording again after updating."
+    "zh": "有新版本时点一下就能更新；菜单栏的菜单更短了。",
+    "en": "Update with one click from now on, and a shorter menu bar menu."
   }
 }

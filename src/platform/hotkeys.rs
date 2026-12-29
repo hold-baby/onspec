@@ -24,7 +24,7 @@ pub enum Command {
     ClearAll,
     /// ⌘⌫：标注工具下只清空标注，截图模式里只清空这张截图上画的，其余编辑工具同 `ClearAll`。
     ClearDrawings,
-    /// 只清空屏幕标注（工具栏垃圾桶右键、菜单栏）。
+    /// 只清空屏幕标注（工具栏垃圾桶右键）。
     ClearAnnotations,
     Quit,
     /// 回到指针工具。

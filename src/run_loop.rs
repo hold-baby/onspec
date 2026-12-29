@@ -83,6 +83,7 @@ pub fn start(mtm: MainThreadMarker) {
     );
     let mut ruler = Ruler::new(saved, hotkeys);
     ruler.report_hotkey_failures(true);
+    ruler.greet_after_update(std::env::args().skip(1));
     ruler.install_status_item();
     ruler.open_clothesline();
     let mut bridge = Bridge::new(toolbar_model::toolbar_model(&ruler), wake);

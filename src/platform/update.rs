@@ -1,6 +1,7 @@
-//! 更新检查：拉官网的 appcast.json，比版本号，有新版就提示、点了打开下载页（不自动下载安装）。
+//! 更新检查：拉官网的 appcast.json，比版本号，有新版就提示；用户点了才下载安装（`update_install`），装不了时打开下载页。
 //! 地址打包时用 `ONSPEC_APPCAST_URL` 编进来，没配就完全不联网。
 
+use std::collections::BTreeMap;
 use std::process::Command;
 use std::sync::mpsc;
 
@@ -13,8 +14,11 @@ pub const APPCAST_URL: Option<&str> = option_env!("ONSPEC_APPCAST_URL");
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 pub struct Appcast {
     pub version: String,
-    /// 下载页（不是安装包本身：用户自己下载、拖进应用程序）。
+    /// 下载页：不能自己装更新时打开它。
     pub url: String,
+    /// 每种芯片的安装包的 SHA-256（键同 Release 附件名里的芯片）。
+    #[serde(default)]
+    pub sha256: BTreeMap<String, String>,
     #[serde(default)]
     pub notes: Notes,
 }
@@ -80,7 +84,7 @@ fn origin(url: &str) -> Option<(String, String)> {
 }
 
 /// 本机调试用的 http 地址（http://127.0.0.1…、http://localhost…）。
-fn local_http(url: &str) -> bool {
+pub(super) fn local_http(url: &str) -> bool {
     origin(url).is_some_and(|(scheme, host)| {
         let name = host.rsplit_once(':').map_or(host.as_str(), |(n, _)| n);
         scheme == "http" && matches!(name, "127.0.0.1" | "localhost")

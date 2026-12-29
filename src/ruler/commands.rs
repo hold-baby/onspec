@@ -355,8 +355,8 @@ impl Ruler {
                 self.ask_permission();
                 self.toast_for(
                     crate::tr!(
-"授权后自动启用；没反应时从菜单栏图标 › 快速上手 里重新启动",
-"Turns on by itself once you allow access. If nothing happens, restart from the menu bar icon › Quick Start…"
+"授权后自动启用；没反应时从设置 › 关于 › 快速上手 里重新启动",
+"Turns on by itself once you allow access. If nothing happens, restart from Settings › About › Quick Start"
 ),
                     std::time::Duration::from_secs(6),
                 );
