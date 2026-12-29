@@ -83,6 +83,8 @@ make release    # 维护者发布：打 tag 推上去，GitHub 上打包、签�
 2. 在任意一台电脑上 `make release`，或者在 GitHub 上给 main 建 `v<版本>` tag。
 3. 检查和两种芯片的打包都通过后，到这次运行的页面批准 `release`，它才会签名、发布、更新官网。
 
+GitHub 的 macOS 机器紧张时，任务可能排不到机器被取消，会自动重跑，最多 4 次；签名任务重跑后要重新批准。
+
 想先试一遍：`make release-rehearsal` 推一个 `v<版本>-test.<n>` tag，同样打包、签名，但不发出去，安装包在那次运行的 Artifacts 里。
 
 发布证书的私钥是 `release` 这个 Environment 的 secret（`RELEASE_CERT_P12`、`RELEASE_CERT_PASSWORD`），只有 `v*` tag 能用，每次都要批准。GitHub 上存进去就读不出来，所以另外要有一份备份；证书丢了只能换新的，所有用户都要重新授权一次屏幕录制。

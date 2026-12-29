@@ -1,0 +1,40 @@
+# macOS 机器紧张时，任务排 15 分钟分不到机器就被 GitHub 取消。Release 和 main 上的 Check 遇到这种情况，自动重跑没跑成的任务，
+# 已经成功的（比如打好的包）留用。只要有一个任务是真的失败，就不重跑。
+# 签名任务重跑时要重新批准：批准只对那一次有效。
+name: Retry without runners
+
+on:
+  workflow_run:
+    workflows: [Release, Check]
+    types: [completed]
+
+permissions:
+  actions: write # 重跑
+  checks: read # 看任务失败的原因
+
+jobs:
+  retry:
+    if: >-
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.conclusion != 'success' &&
+      github.event.workflow_run.run_attempt < 5
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        run: |
+          jobs=$(gh api --paginate "repos/$GH_REPO/actions/runs/$RUN/attempts/$ATTEMPT/jobs" \
+            -q '.jobs[] | select(.conclusion != "success" and .conclusion != "skipped") | .id')
+          [ -n "$jobs" ] || { echo "没有失败的任务"; exit 0; }
+          for job in $jobs; do
+            if ! gh api "repos/$GH_REPO/check-runs/$job/annotations" -q '.[].message' | grep -q 'not acquired by Runner'; then
+              echo "任务 $job 不是因为分不到机器，不重跑"
+              exit 0
+            fi
+          done
+          gh run rerun "$RUN" --failed
+          echo "第 $ATTEMPT 次没分到机器，已重跑：https://github.com/$GH_REPO/actions/runs/$RUN" | tee -a "$GITHUB_STEP_SUMMARY"

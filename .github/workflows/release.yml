@@ -47,7 +47,7 @@ jobs:
 
   build:
     needs: prepare
-    # 要 macOS 27 的 SDK，界面效果才和本机打的一样。这种机器少，15 分钟分不到任务就被取消（到运行页面点 Re-run failed jobs），
+    # 要 macOS 27 的 SDK，界面效果才和本机打的一样。这种机器少，15 分钟分不到任务就被取消（retry.yml 会自动重跑），
     # 所以两种芯片放在一个任务里，别的任务都用 macos-26
     runs-on: xcode-27
     timeout-minutes: 45
