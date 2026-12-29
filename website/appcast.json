@@ -1,6 +1,10 @@
 {
-  "version": "0.1.2",
+  "version": "0.1.3",
   "url": "https://hold-baby.github.io/onspec/download",
+  "sha256": {
+    "apple-silicon": "fa0dcace81d175751c6b1f4eb36f4c28d6e29611a425029f32edf505b3112b9f",
+    "intel": "b626529fe6f080d6af7d3a115548eb0f1d618ec13e2d84650c17f90390338d8a"
+  },
   "notes": {
     "zh": "有新版本时点一下就能更新；菜单栏的菜单更短了。",
     "en": "Update with one click from now on, and a shorter menu bar menu."
