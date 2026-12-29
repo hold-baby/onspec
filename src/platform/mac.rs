@@ -129,6 +129,13 @@ pub fn set_window_frame(window: &NSWindow, frame: Rect) {
     window.setFrame_display(to_cocoa(frame), true);
 }
 
+/// 我们的窗口固定深色：标题栏的字、红绿灯、滚动条也用深色的，不跟系统。
+pub fn set_dark(window: &NSWindow) {
+    use objc2_app_kit::{NSAppearance, NSAppearanceCustomization, NSAppearanceNameDarkAqua};
+    // SAFETY: AppKit 导出的常量
+    window.setAppearance(NSAppearance::appearanceNamed(unsafe { NSAppearanceNameDarkAqua }).as_deref());
+}
+
 /// 同 `set_window_frame`，但滑过去（系统开着「减弱动态效果」时一步到位）。
 pub fn slide_window_frame(window: &NSWindow, frame: Rect) {
     let to = to_cocoa(frame);
@@ -631,15 +638,12 @@ pub fn configure_settings_window(ns_window: &NSWindow) {
     ns_window.setLevel(OWN_WINDOW_LEVEL);
     ns_window.setHidesOnDeactivate(true);
     ns_window.setStyleMask(ns_window.styleMask() | NSWindowStyleMask::FullSizeContentView);
-    ns_window.setTitlebarAppearsTransparent(true);
     ns_window.setTitleVisibility(NSWindowTitleVisibility::Hidden);
     // 一条空的统一工具栏把标题栏撑到 52pt，红绿灯落在这条正中，和右侧的页名对齐
     let toolbar = NSToolbar::new(objc2::MainThreadOnly::mtm(ns_window));
     ns_window.setToolbar(Some(&toolbar));
     ns_window.setToolbarStyle(NSWindowToolbarStyle::Unified);
     ns_window.setTitlebarSeparatorStyle(NSTitlebarSeparatorStyle::None);
-    let [r, g, b] = crate::ui::settings::WINDOW_BG.map(|c| c as f64 / 255.0);
-    ns_window.setBackgroundColor(Some(&objc2_app_kit::NSColor::colorWithSRGBRed_green_blue_alpha(r, g, b, 1.0)));
 }
 
 /// 欢迎窗：层级同设置窗口，但切到「系统设置」去授权时不能自己藏起来，

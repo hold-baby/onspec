@@ -10,9 +10,8 @@ use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, Bool, NSObject, NSObjectProtocol, ProtocolObject, Sel};
 use objc2::{AnyThread, DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
 use objc2_app_kit::{
-    NSAppearance, NSAppearanceCustomization, NSAppearanceNameDarkAqua, NSApplication,
-    NSAttributedStringNSStringDrawing, NSAutoresizingMaskOptions, NSBackingStoreType, NSBezierPath, NSButton,
-    NSButtonType, NSCellImagePosition, NSColor, NSEvent, NSEventModifierFlags, NSFont, NSFontAttributeName,
+    NSApplication, NSAttributedStringNSStringDrawing, NSAutoresizingMaskOptions, NSBackingStoreType, NSBezierPath,
+    NSButton, NSButtonType, NSCellImagePosition, NSColor, NSEvent, NSEventModifierFlags, NSFont, NSFontAttributeName,
     NSFontWeightMedium, NSFontWeightRegular, NSFontWeightSemibold, NSForegroundColorAttributeName, NSImage,
     NSImageView, NSLineBreakMode, NSMutableParagraphStyle, NSPanel, NSParagraphStyleAttributeName, NSResponder,
     NSScrollView, NSScrollerStyle, NSStringDrawingOptions, NSStringNSExtendedStringDrawing, NSTextDelegate,
@@ -27,7 +26,7 @@ use objc2_foundation::{
 
 use crate::platform::mac::{self, Rect};
 use crate::ui::icons;
-use crate::ui::kit::{ACTIVE, BG, DIM, FILL, TEXT};
+use crate::ui::kit::{ACCENT, BG, BUTTON, PRIMARY, PRIMARY_HOVER, SECONDARY, TEXT};
 
 /// 左右边距：图标、文字、行数和主按钮都对齐到它。
 const MARGIN: f64 = 18.0;
@@ -318,9 +317,8 @@ fn panel(mtm: MainThreadMarker, title: &str, (w, h): (f64, f64)) -> Retained<Pan
             button.setHidden(true);
         }
     }
-    // 和其他窗口一样固定深色：滚动条、选中的底色跟着走
-    // SAFETY: AppKit 导出的常量
-    panel.setAppearance(NSAppearance::appearanceNamed(unsafe { NSAppearanceNameDarkAqua }).as_deref());
+    // 滚动条、选中的底色跟着走
+    super::mac::set_dark(&panel);
     panel.setBackgroundColor(Some(&rgb(BG)));
     panel.setMovableByWindowBackground(true);
     panel.setHidesOnDeactivate(false);
@@ -338,7 +336,7 @@ fn header(mtm: MainThreadMarker, root: &NSView, target: &PanelDelegate, (title, 
 
     let icon = NSImageView::initWithFrame(NSImageView::alloc(mtm), rect(MARGIN, mid - 8.0, 16.0, 16.0));
     icon.setImage(image("scan-text", 16.0).as_deref());
-    icon.setContentTintColor(Some(&rgb(ACTIVE)));
+    icon.setContentTintColor(Some(&rgb(ACCENT)));
     icon.setAutoresizingMask(top);
     root.addSubview(&icon);
 
@@ -351,7 +349,7 @@ fn header(mtm: MainThreadMarker, root: &NSView, target: &PanelDelegate, (title, 
     title.setAutoresizingMask(top);
     root.addSubview(&title);
 
-    let info = label(mtm, info, 12.0, regular, DIM);
+    let info = label(mtm, info, 12.0, regular, SECONDARY);
     let left = x + size.width + 6.0;
     let room = w - MARGIN - CLOSE - left;
     let size = info.frame().size;
@@ -362,10 +360,10 @@ fn header(mtm: MainThreadMarker, root: &NSView, target: &PanelDelegate, (title, 
 
     // ✕ 的底只在悬停时出现，所以按笔画而不是按底来对齐右边距
     let at = rect(w - MARGIN - CLOSE + 6.0, mid - CLOSE / 2.0, CLOSE, CLOSE);
-    let x = FlatButton::new(mtm, at, 0, FILL, 7.0);
+    let x = FlatButton::new(mtm, at, 0, BUTTON << 8 | 0xFF, 7.0);
     x.setImage(image("x", 14.0).as_deref());
     x.setImagePosition(NSCellImagePosition::ImageOnly);
-    x.setContentTintColor(Some(&rgb(DIM)));
+    x.setContentTintColor(Some(&rgb(SECONDARY)));
     x.setToolTip(Some(&NSString::from_str(&format!("{close}  Esc"))));
     // SAFETY: 标准的无障碍属性
     unsafe {
@@ -417,7 +415,7 @@ fn editor(mtm: MainThreadMarker, root: &NSView, text: &str) -> Retained<NSTextVi
     view.setAutomaticTextReplacementEnabled(false);
     view.setAutomaticSpellingCorrectionEnabled(false);
     view.setContinuousSpellCheckingEnabled(false);
-    view.setInsertionPointColor(Some(&rgb(ACTIVE)));
+    view.setInsertionPointColor(Some(&rgb(ACCENT)));
     let look = text_look();
     // SAFETY: 属性名和值的类型对得上（见 text_look）
     unsafe {
@@ -441,13 +439,13 @@ fn footer(mtm: MainThreadMarker, root: &NSView, target: &PanelDelegate, action: 
     let (medium, regular) = unsafe { (NSFontWeightMedium, NSFontWeightRegular) };
     let caption = NSMutableAttributedString::new();
     caption.appendAttributedString(&run_of(action, 13.0, medium, rgba(0xFFFFFFFF, 1.0)));
-    caption.appendAttributedString(&run_of("  ⌘↩", 12.0, regular, rgba(0xFFFFFFFF, 0.7)));
+    caption.appendAttributedString(&run_of("  ⌘↩", 12.0, regular, rgba(0xFFFFFFFF, 0.9)));
     let bw = caption.size().width.ceil() + 28.0;
     let copy = FlatButton::new(
         mtm,
         rect(w - MARGIN - bw, (FOOTER_H - 1.0 - BUTTON_H) / 2.0, bw, BUTTON_H),
-        ACTIVE << 8 | 0xFF,
-        0x2F98FFFF,
+        PRIMARY << 8 | 0xFF,
+        PRIMARY_HOVER << 8 | 0xFF,
         8.0,
     );
     copy.setAttributedTitle(&caption);
@@ -461,7 +459,7 @@ fn footer(mtm: MainThreadMarker, root: &NSView, target: &PanelDelegate, action: 
     copy.setAutoresizingMask(NSAutoresizingMaskOptions::ViewMinXMargin);
     root.addSubview(&copy);
 
-    let count = label(mtm, "0", 12.0, regular, DIM);
+    let count = label(mtm, "0", 12.0, regular, SECONDARY);
     let line = count.frame().size.height;
     let room = w - 2.0 * MARGIN - bw - 12.0;
     // 标签自己在左边留 2pt，往左挪回来和文字对齐

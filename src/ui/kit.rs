@@ -8,20 +8,38 @@ use nsh_core::{Checked, LineHeight};
 
 use crate::ui::motion::Eased;
 
-/// 窗口底色。
-pub const BG: u32 = 0x1C1C1E;
-/// 一行设置、一块说明的底色。
-pub const PANEL: u32 = 0x2C2C2E;
-pub const ACTIVE: u32 = 0x0A84FF;
-pub const TEXT: u32 = 0xF2F2F7;
-/// 次要的字：在 `BG`、`PANEL` 上的对比度都过 4.5。
-pub const DIM: u32 = 0x9A9AA0;
+// 应用自己的窗口（设置窗、欢迎窗、识别文字的结果框）共用这一套深色，颜色只在这里定。
+/// 窗口底色；窗口层也用它铺 NSWindow 的底，免得打开时先闪一下别的颜色。
+pub const BG: u32 = 0x0B0F13;
+/// 设置窗侧栏：底色、选中的行、悬停的行。
+pub const SIDEBAR: u32 = 0x0F1217;
+pub const SIDEBAR_SELECTED: u32 = 0x191D22;
+pub const SIDEBAR_HOVER: u32 = 0x15191E;
+/// 卡片：一组设置、一块说明。
+pub const CARD: u32 = 0x12161A;
+pub const SEPARATOR: u32 = 0x26292D;
+pub const TEXT: u32 = 0xE1EAF1;
+/// 次要的字：说明、版本号。在 `BG`、`CARD` 上的对比度都过 4.5。
+pub const SECONDARY: u32 = 0x8A9096;
 pub const WARN: u32 = 0xFFD60A;
 pub const OK: u32 = 0x30D158;
-/// 按钮、分段控件的浅底。
-pub const FILL: u32 = 0xFFFFFF14;
+/// 开着的开关、选中的圈、链接。
+pub const ACCENT: u32 = 0x0676FD;
+/// 普通按钮、键帽。
+pub const BUTTON: u32 = 0x22262A;
+pub const BUTTON_HOVER: u32 = 0x2D3237;
+pub const BUTTON_PRESSED: u32 = 0x3A4046;
+pub const TOGGLE_OFF: u32 = 0x292D30;
+/// 分段按钮：底槽、选中的那段、悬停的那段、没选中的字。
+pub const SEGMENT_TRACK: u32 = 0x24282C;
+pub const SEGMENT_ON: u32 = 0x41464B;
+pub const SEGMENT_HOVER: u32 = 0x2E3338;
+pub const SEGMENT_TEXT: u32 = 0xC2C8CE;
+/// 数值框。
+pub const FIELD: u32 = 0x1C1D20;
+pub const FIELD_BORDER: u32 = 0x2B2D30;
 
-/// 上面有字的蓝底（主按钮、选中的分类、正在录的键帽）：比 `ACTIVE` 深，三种状态下白字的对比度都过 4.5。
+/// 上面有字的蓝底（主按钮、选中的分类、正在录的键帽）：比 `ACCENT` 深，三种状态下白字的对比度都过 4.5。
 pub const PRIMARY: u32 = 0x0862CE;
 pub const PRIMARY_HOVER: u32 = 0x0A6BE0;
 pub const PRIMARY_PRESSED: u32 = 0x0654B0;
@@ -156,16 +174,19 @@ mod tests {
             ("主按钮", ON_PRIMARY, PRIMARY),
             ("主按钮悬停", ON_PRIMARY, PRIMARY_HOVER),
             ("主按钮按下", ON_PRIMARY, PRIMARY_PRESSED),
-            ("次要的字", DIM, BG),
-            ("面板里次要的字", DIM, PANEL),
-            ("链接", ACTIVE, BG),
+            ("次要的字", SECONDARY, BG),
+            ("侧栏里次要的字", SECONDARY, SIDEBAR),
+            ("卡片里次要的字", SECONDARY, CARD),
+            ("按钮上的字", TEXT, BUTTON_PRESSED),
+            ("提醒", WARN, CARD),
+            ("链接", ACCENT, BG),
             ("链接悬停", LINK_HOVER, BG),
             ("工具栏上常亮的文字按钮", TEXT, PRIMARY),
         ] {
             let ratio = contrast(ink, ground);
             assert!(ratio >= 4.5, "{what} 只有 {ratio:.2}");
         }
-        for ground in [BG, PANEL] {
+        for ground in [BG, SIDEBAR, CARD] {
             assert!(contrast(FOCUS, ground) >= 3.0, "焦点环看不清");
         }
     }

@@ -230,7 +230,7 @@ pub const ITEMS: &[Item] = &[
     item(
         Key::ExportTarget,
         SAVE,
-        T::new("保存到（Return 确认时除了复制还存一份）", "Save to (Return copies and also saves a file here)"),
+        T::new("保存到（Return 确认时除了复制还存一份）", "Save to (Return copies and also saves here)"),
         Control::Choice(&[
             T::new("桌面", "Desktop"),
             T::new("选文件夹…", "Choose folder…"),

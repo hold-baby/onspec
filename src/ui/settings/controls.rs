@@ -7,13 +7,14 @@ use nsh_core::element::{ElementRef, element_ref};
 use nsh_core::prelude::*;
 use nsh_core::{AccessibilityActionDef, AccessibilityValue};
 
-use super::{
-    ACCENT, Act, BUTTON, BUTTON_HOVER, BUTTON_PRESSED, FIELD, FIELD_BORDER, SECONDARY, SEGMENT_HOVER, SEGMENT_ON,
-    SEGMENT_TEXT, SEGMENT_TRACK, TEXT, TOGGLE_OFF,
-};
+use super::Act;
 use crate::model::settings_model::{Edit, Key, SettingsAction};
 use crate::scene::annotate::color_name;
-use crate::ui::kit::{self, Arrow, ON_PRIMARY, PRIMARY, arrow_group, emphasized, label, pressable, row, step_index};
+use crate::ui::kit::{
+    self, ACCENT, Arrow, BUTTON, BUTTON_HOVER, BUTTON_PRESSED, FIELD, FIELD_BORDER, ON_PRIMARY, PRIMARY, SECONDARY,
+    SEGMENT_HOVER, SEGMENT_ON, SEGMENT_TEXT, SEGMENT_TRACK, TEXT, TOGGLE_OFF, arrow_group, emphasized, label,
+    pressable, row, step_index,
+};
 use crate::ui::motion::{self, Eased};
 
 /// 按一下发 `action`。`name` 是读屏念的名字。
