@@ -29,6 +29,7 @@ use crate::model::welcome_model::{CaptureStatus, WelcomeAction, WelcomeUi, welco
 use crate::ruler::{Ruler, Screen, ToolbarWindow};
 use crate::scene::line::LineFrame;
 use crate::scene::overlay_scene;
+use crate::ui::kit::BG;
 use crate::ui::overlay::{OverlayProps, OverlayRoot};
 use crate::ui::settings::{SettingsProps, SettingsRoot};
 use crate::ui::toolbar::{ToolbarProps, ToolbarRoot};
@@ -39,8 +40,6 @@ use crate::{model::toolbar_model, platform::line_window::LineWindow, platform::m
 const SETTINGS_SIZE: (f64, f64) = (780.0, 620.0);
 /// 欢迎窗的高度只是刚开窗时用的，量好内容就换掉（`WindowEvent::WelcomeHeight`）。
 const WELCOME_SIZE: (f64, f64) = (460.0, 500.0);
-/// 两个窗口的底色（不透明），和根组件画的一样：开窗时还没画出第一帧也不闪白。
-const WINDOW_BG: (f64, f64, f64) = (0x1C as f64 / 255.0, 0x1C as f64 / 255.0, 0x1E as f64 / 255.0);
 
 /// 设置窗、欢迎窗发回主线程的操作。
 #[derive(Clone, Debug, PartialEq)]
@@ -182,8 +181,11 @@ impl Hosted {
             )
         };
         window.setTitle(&NSString::from_str(win.title()));
-        let (r, g, b) = WINDOW_BG;
+        // 底色和根组件画的一样：还没画出第一帧时也不闪白。标题栏透出它，不会在深色窗口顶上留一条系统的浅色
+        let [_, r, g, b] = BG.to_be_bytes().map(|c| f64::from(c) / 255.0);
         window.setBackgroundColor(Some(&NSColor::colorWithSRGBRed_green_blue_alpha(r, g, b, 1.0)));
+        window.setTitlebarAppearsTransparent(true);
+        mac::set_dark(&window);
         // 摆在主屏（有菜单栏的那块）菜单栏以下的区域正中；`center()` 会挑光标所在的屏
         let main = CGMainDisplayID();
         let screen = mac::display_frame(main);
