@@ -37,6 +37,7 @@ use crate::{model::toolbar_model, platform::line_window::LineWindow, platform::m
 
 /// 设置窗、欢迎窗的尺寸（逻辑点）。
 const SETTINGS_SIZE: (f64, f64) = (780.0, 620.0);
+/// 欢迎窗的高度只是刚开窗时用的，量好内容就换掉（`WindowEvent::WelcomeHeight`）。
 const WELCOME_SIZE: (f64, f64) = (460.0, 500.0);
 /// 两个窗口的底色（不透明），和根组件画的一样：开窗时还没画出第一帧也不闪白。
 const WINDOW_BG: (f64, f64, f64) = (0x1C as f64 / 255.0, 0x1C as f64 / 255.0, 0x1E as f64 / 255.0);
@@ -48,6 +49,8 @@ pub enum WindowEvent {
     Welcome(WelcomeAction),
     /// 欢迎窗成为（true）或不再是（false）key window：从「系统设置」回来时升回层级、重查授权。
     WelcomeFocus(bool),
+    /// 欢迎窗的内容有多高（逻辑点，不含标题栏）：没授权、换语言时行数不同，窗口跟着变。
+    WelcomeHeight(f32),
 }
 
 /// 有标题栏的两个窗口。
@@ -239,11 +242,38 @@ struct WelcomeWindow {
     hosted: Hosted,
     _delegate: Retained<WindowDelegate>,
     ui: WelcomeUi,
+    /// 已经按内容定过高度。
+    fitted: bool,
     frame: watch::Sender<Arc<WelcomeFrame>>,
     /// 上次看到的采集状态：变了就重查授权（授权在复查到之后才会启动采集）。
     capture: CaptureStatus,
     /// 上次查授权时的 `Ruler::permission_grants`。
     grants: u64,
+}
+
+impl WelcomeWindow {
+    /// 让内容正好放下。刚开窗时直接定好；之后内容变了（授权好了、多出一行说明）滑过去。
+    fn fit(&mut self, content: f64) {
+        let window = &self.hosted.window;
+        let Some(area) = mac::usable_area(window) else { return };
+        let now = mac::window_frame(window);
+        let title_bar = now.h - window.contentRectForFrameRect(window.frame()).size.height;
+        let first = !std::mem::replace(&mut self.fitted, true);
+        let frame = fitted(now, (content + title_bar).ceil(), area, first);
+        if first {
+            mac::set_window_frame(window, frame);
+        } else {
+            mac::slide_window_frame(window, frame);
+        }
+    }
+}
+
+/// 窗口改成 `h` 高后放在哪：`centered` 时中心不动，否则上沿不动（用户可能挪过窗口）；整个留在 `area` 里，
+/// 放不下就和 `area` 一样高。
+fn fitted(now: mac::Rect, h: f64, area: mac::Rect, centered: bool) -> mac::Rect {
+    let h = h.min(area.h);
+    let y = if centered { now.y + ((now.h - h) / 2.0).round() } else { now.y };
+    mac::Rect { y: y.min(area.y + area.h - h).max(area.y), h, ..now }
 }
 
 /// 切走时降到普通层级，保持窗口可见；从系统设置等应用回来时再重查授权。
@@ -455,7 +485,7 @@ impl Windows {
         ruler.welcome_opened(Some(hosted.window.clone()), previous);
         let capture = CaptureStatus::of(ruler);
         let grants = ruler.permission_grants();
-        self.welcome = Some(WelcomeWindow { hosted, _delegate: delegate, ui, frame, capture, grants });
+        self.welcome = Some(WelcomeWindow { hosted, _delegate: delegate, ui, fitted: false, frame, capture, grants });
     }
 
     /// 设置窗、欢迎窗发来的操作。
@@ -463,6 +493,11 @@ impl Windows {
         match event {
             WindowEvent::Settings(action) => self.settings_action(ruler, action),
             WindowEvent::Welcome(action) => self.welcome_action(ruler, action),
+            WindowEvent::WelcomeHeight(height) => {
+                if let Some(open) = &mut self.welcome {
+                    open.fit(height as f64);
+                }
+            }
             WindowEvent::WelcomeFocus(key) => {
                 if let Some(open) = &mut self.welcome {
                     update_welcome_focus(
@@ -624,6 +659,18 @@ mod tests {
             let targets: Vec<_> = overlay_targets(vec![9, 3], displays).collect();
             assert_eq!(targets, [(9, first), (3, second)]);
         }
+    }
+
+    #[test]
+    fn welcome_window_fits_its_content_and_stays_on_screen() {
+        let rect = |y: f64, h: f64| mac::Rect { x: 100.0, y, w: 460.0, h };
+        let area = mac::Rect { x: 0.0, y: 24.0, w: 1280.0, h: 700.0 };
+        let now = rect(150.0, 528.0);
+        assert_eq!(fitted(now, 628.0, area, true), rect(96.0, 628.0), "中心不动会伸出下面：往上挪");
+        assert_eq!(fitted(now, 488.0, area, true), rect(170.0, 488.0), "刚开窗：中心不动");
+        assert_eq!(fitted(now, 488.0, area, false), rect(150.0, 488.0), "之后变矮：上沿不动");
+        assert_eq!(fitted(now, 694.0, area, false), rect(30.0, 694.0), "变高放不下：往上挪");
+        assert_eq!(fitted(now, 900.0, area, false), rect(24.0, 700.0), "比屏还高：占满，里面滚动");
     }
 
     #[test]
