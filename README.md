@@ -2,7 +2,7 @@
 
 English | [简体中文](README.zh-CN.md)
 
-A free, open-source macOS menu-bar screen ruler: guides, measurements, color picking, design overlays and annotated screenshots on top of whatever is on your screen. Pure Rust on [NSH](https://crates.io/crates/nsh-core) 0.11.0 (pinned) with its AppKit backend: native windows and text.
+A free, open-source macOS menu-bar screen ruler: guides, measurements, color picking, design overlays and annotated screenshots on top of whatever is on your screen. Written in Rust with [NSH](https://nsh.dev), using native AppKit windows and text.
 
 Onspec puts a transparent, always-on-top overlay across all your displays. Drop horizontal and vertical guides, measure distances, and check whether the UI under them lines up — on the live interface, not a screenshot, so guides stay put while you edit code, hot-reload or drag windows.
 
@@ -50,24 +50,18 @@ make release    # maintainers: push the version tag; GitHub Actions builds, sign
 ## Features
 
 - **Live and click-through**: with the pointer tool, clicks go straight to the app underneath. Onspec only takes the mouse with an editing tool selected, while you hold ⌥, or when the cursor is right on a guide.
-- **Floating toolbar**: drag it, flip it horizontal or vertical, collapse it; ✕ hides it (hotkeys and `onspec://` links keep working). Bring it back from the menu bar icon ▸ Show Toolbar or by opening Onspec again.
-- **Measure**: distances from the cursor to the nearest edges in all four directions; click to pin a measurement, ⇧-click to measure a whole element, ⌥-click to put guides on its edges; drag boxes to measure width × height; select a box and hover another to see the gap or padding between them.
-- **Magnifier**: follows the cursor or docks by the toolbar, 8–24×, shows coordinates and color; `Z` (⌃⌥Z from anywhere) or its toolbar button turns it off and on, right-clicking the button docks it. It hides by itself in the Annotate and Design overlay tools and once a capture area is selected. ⌘L locks it, arrow keys move the cursor by one physical pixel (0.5pt on Retina).
-- **Color picker**: sRGB values that match CSS and Figma; copy as HEX, `rgb()`, `hsl()`, SwiftUI, UIKit, AppKit or Compose/Flutter; `C` remembers a color and shows the WCAG contrast ratio against another.
-- **Guides that follow windows**: ⌃⌥W attaches guides to the window under the cursor, so they move with it.
-- **Exact guides**: ⌃⌥P places a guide at a typed position, ⌃⌥R duplicates the selected guide at an offset, ⌃⌥M splits the space between two guides; ⌃⌥N saves named guide sets.
+- **Guides**: place them by hand or at exact values, duplicate or split them, attach them to a window so they move with it, and save named sets.
+- **Measure**: distances to the nearest edges, element sizes, boxes and the gaps between them, in pt, px or mm, with a length scale for zoomed content.
 - **Alignment check**: select a guide and edges exactly on it turn green; edges a few pixels off turn orange with the difference.
-- **Units and scale**: pt, px and mm (from the display's reported physical size); a length scale (@2x, @3x, 75%, 50%) reports sizes of zoomed content in its own units.
-- **Design overlay**: drop a PNG on the toolbar, pin a capture with ⌘T, or press F3 to pin the image or text on the clipboard; `@2x`/`@3x` file names set the scale; scroll to zoom, ⌥-scroll or the `−` `+` buttons beside the image for opacity, nudge it, and press `D` for difference mode. `Esc`, a double-click or ⌘W closes a pin. Any number of pins can be on screen at once; opening another design file replaces the previous one and leaves pins alone.
-- **Grids**: 8pt and 4pt squares, 12-column and 44pt row grids, also inside a selected box; guides snap to grid lines.
-- **Capture**: F1 (or ⌃⌥S) freezes the screen and highlights the element, window or screen under the cursor, or drag any region with edge snapping; draw shapes, arrows, pixelation, text and numbered steps with `1`–`9`; copy, save, or pin it as a design overlay. ⇧F1 saves the display under the cursor straight to a file, ⌃⌥⇧S captures the previous region again.
-- **Recent Pins**: Open **Recent Pins** from the Onspec menu bar icon to reopen any of the last 20 pins on the current display. They are kept in `~/Library/Application Support/Onspec/pins/`.
-- **Clothesline**: every capture (copied, saved or pinned) lifts off the screen as a small print, flies up and is clipped to a rope at the top: the last 8, kept across restarts. Move the cursor along the rope to magnify the prints; the size and time are written on the one you point at. Click one and it grows onto the screen at full size, or pull until the clip pops and drop it where you want, as many as you like; right-click to copy the original; hover for ✕ to take it down. Drag the rope to move it, even to another display (drop it near the top center to put it back); right-click the rope to hide it, and bring it back in Settings ▸ Capture & Annotate. The wooden bead at the end of the rope gathers the prints into a small stack; click the stack to spread them out again. With **Reduce Motion** on in System Settings, nothing flies, swings or magnifies. It hides in capture mode and in editing tools other than Design overlay. Copies live in `~/Library/Application Support/Onspec/line/`; turn off **Hang captures on it** in Settings ▸ Capture & Annotate to stop keeping them.
-- **Text recognition (OCR)**: F4 (or ⌃⌥T) recognizes the text in a region with Apple's Vision (English and Chinese), keeping multi-column layouts apart; ⇧F4 copies it right away.
-- **On-screen annotations**: the Annotate tool (`N`, ⌃⌥A) draws rectangles, ellipses, lines, arrows, pen, highlighter, pixelation, text and numbered steps right on the screen. ⌘⌫ clears all annotations and leaves guides and boxes alone.
-- **Undo and persistence**: ⌘Z / ⇧⌘Z; guides, boxes and pinned measurements are saved per display and come back after a restart.
-- **Settings and hotkeys**: every global hotkey can be changed in Settings ▸ Shortcuts; Onspec warns when Rectangle or Magnet uses the same keys.
-- **Automation**: `onspec://` links for Raycast, Alfred, Shortcuts and Terminal, plus a Raycast extension and script commands in `integrations/raycast/`.
+- **Magnifier and color picker**: 8–24×; copy sRGB colors as HEX, `rgb()`, `hsl()`, SwiftUI, UIKit, AppKit or Compose/Flutter, and check WCAG contrast.
+- **Design overlay and pins**: drop a PNG on the toolbar, or pin a capture or the clipboard; change its size and opacity, or press `D` to see the difference from the screen. **Recent Pins** in the menu bar icon's menu reopens the last 20.
+- **Grids**: 8pt and 4pt squares, 12-column and 44pt row grids; guides snap to them.
+- **Capture**: grab an element, window, screen or any region, draw on it, then copy, save or pin it.
+- **Clothesline**: your last 8 captures hang from a rope at the top of the screen. Click one to pin it, right-click to copy it. Turn it off in Settings ▸ Capture & Annotate.
+- **Text recognition (OCR)**: English and Chinese, on your Mac with Apple's Vision.
+- **On-screen annotations**: shapes, arrows, pen, highlighter, pixelation, text and numbered steps. They last until you quit Onspec.
+- **Undo and persistence**: guides, boxes and pinned measurements are saved per display and come back after a restart.
+- **Automation**: `onspec://` links and a [Raycast extension](integrations/raycast/README.md).
 - **Bilingual UI**: English and Simplified Chinese.
 
 ## Tools
@@ -190,98 +184,18 @@ make site       # serve the website locally at http://127.0.0.1:8787/
 make site-check # check the website's internal links and anchors
 ```
 
-Code comments, logs and the [Chinese README](README.zh-CN.md) are in Simplified Chinese; the Chinese README is the detailed manual (every tool, shortcut and known limitation).
-
-| File | Responsibility |
+| Path | Contents |
 |---|---|
-| `src/main.rs` | Startup: logging, app delegate, signal handling |
-| `src/platform/mod.rs` | macOS capabilities outside the UI framework (the files under `src/platform/`) |
-| `src/model/mod.rs` | Data and logic that call no macOS or UI framework API (the files under `src/model/`) |
-| `src/run_loop.rs` | Main-thread tick timer: hands UI events to the model, pushes changed frames to the engines, runs queued window work |
-| `src/windows.rs` | Own windows: one overlay panel per display, the toolbar panel, Settings and Welcome windows; rebuild on display changes |
-| `src/bridge.rs` | Pipes between the main thread (model) and the NSH engine thread (UI): per-window watch channels, UI event queue |
-| `src/model/geom.rs` | UI-framework-independent value types the model uses |
-| `src/ruler/mod.rs` | Global state, tool model, main tick, persistence |
-| `src/ruler/input.rs` | Cursor polling, hover / preview / snapping, dragging guides, click-through, mouse buttons and scroll |
-| `src/ruler/commands.rs` | Hotkey and toolbar commands, arrow keys, copying, toolbar size |
-| `src/ruler/capture_state.rs` | Starting and retrying screen capture, alignment analysis, magnifier sampling, brightness sampling |
-| `src/ruler/measuring.rs` | Live measurement, pinned measurements, element boxes, box selection |
-| `src/ruler/box_edit.rs` | Box editing: hit areas, move, resize, select, nudge, delete (geometry unit-tested) |
-| `src/ruler/history.rs` | Undo / redo |
-| `src/ruler/focus.rs` | Drop back to the pointer when another app comes to the front |
-| `src/ruler/guide_ops.rs` | Attaching guides to windows and following them; native input dialogs |
-| `src/ruler/window_track.rs` | Reading windows from CGWindowList; follow and re-find math (unit-tested) |
-| `src/ruler/guide_input.rs` | Placing, duplicating and splitting guides by value (parsing and positions unit-tested) |
-| `src/ruler/schemes.rs` | Guide sets: save, switch, delete |
-| `src/ruler/design_overlay.rs` | Designs and pins: loading, stacking, opacity, scale, dragging, difference refresh |
-| `src/ruler/design_bar.rs` | Buttons beside an image: placement, when they show, which image the pointer and keys act on |
-| `src/ruler/grid_overlay.rs` | Grid presets, grid areas and snapping |
-| `src/ruler/export_job.rs` | Capture flow: annotated captures, pins, OCR |
-| `src/ruler/clothesline/mod.rs` | Clothesline: which captures hang, clicks and drags, files, handing prints over to pins |
-| `src/ruler/clothesline/stage.rs`, `rope.rs`, `spring.rs` | How the clothesline moves: flights, clips, swinging, magnifying, folding (pure, unit-tested) |
-| `src/ruler/clothesline/layout.rs`, `card.rs`, `news.rs` | Where everything rests; thumbnails, paper and clip colors; results from background threads |
-| `src/scene/line.rs`, `src/scene/clothesline.rs` | What one frame of the clothesline looks like (plain data); its tooltip on the overlay |
-| `src/platform/line_window.rs`, `line_view.rs`, `line_art.rs` | The clothesline's own click-through window per display, its display-synced clock, Core Animation layers and drawings |
-| `src/ruler/annotate.rs` | Annotate tool: draw, select, drag, delete, edit text, panel buttons |
-| `src/ruler/region_capture/mod.rs` | Capture mode: freezing the screen, hover targets, drag, adjust |
-| `src/ruler/region_capture/keys.rs` | Capture mode keys and toolbar buttons |
-| `src/ruler/region_geometry.rs` | Capture mode geometry: hover levels and candidates, dragged / clamped / shifted areas (unit-tested) |
-| `src/ruler/region_confirm.rs` | Capture mode confirm: hand the area to copy, save, OCR or pin; repeat the last area |
-| `src/ruler/color_pick.rs` | Color commands: copy, switch format, contrast color, magnifier readout |
-| `src/ruler/shell.rs` | Menu bar commands, opening Settings and returning focus, applying Settings window actions, quitting (closing file panels, timeout fallback) |
-| `src/ruler/updater.rs` | Periodic update checks, and installing an update when the user asks |
-| `src/ruler/onboarding.rs` | First launch and Screen Recording permission: welcome window, permission re-checks, diagnostics export |
-| `src/model/welcome_model.rs` | Welcome window model: permission / capture status, buttons, core shortcuts (unit-tested) |
-| `src/platform/diagnostics.rs` | Exports logs, data file, system and display info as a zip on the Desktop |
-| `src/model/annotation.rs` | Annotation data and geometry: hit tests, ⇧ constraints, arrow shapes (pure, unit-tested) |
-| `src/scene/annotate.rs` | Annotation scene: strokes, numbers and text, selection frame, the panel next to the toolbar |
-| `src/platform/ocr.rs` | Text recognition: Vision calls, coordinate flipping, column-aware line joining (unit-tested) |
-| `src/platform/text_panel.rs` | Recognized-text panel: editable text, line and character count, Copy All; sized to the text (sizing unit-tested) |
-| `src/scene/capture.rs` | Capture mode scene: dimming, selection and handles, size label, hints, toolbar |
-| `src/scene/mod.rs` | Per-display scene: plain-data drawing list (lines, labels, magnifier, images) built from the model (unit-tested) |
-| `src/model/images.rs` | Runtime images (design, difference, frozen capture): straight RGBA with a content id |
-| `src/ui_event.rs` | Input the UI layer hands to the model (overlay mouse, toolbar buttons, file drops); the model decides what was hit |
-| `src/host.rs` | Window-level work the model queues for the UI layer (open settings / welcome, native dialogs, toolbar resize) |
-| `src/scene/measure.rs` | Measurement scene: dimension lines, boxes, distance labels |
-| `src/model/toolbar_model.rs` | Toolbar model: button layout, look and action of each button, window size, tooltips / toasts on the overlay (unit-tested) |
-| `src/platform/text_input.rs` | In-place text field for text annotations |
-| `src/model/labels.rs` | Label placement avoiding the cursor, safe areas and each other (pure, unit-tested) |
-| `src/scene/loupe.rs` | Magnifier placement and scene |
-| `src/ui/mod.rs` | UI running in the NSH engine: one root component per window, draws what the main thread sends, sends input back |
-| `src/ui/overlay.rs` | Overlay root: draws the display's scene, forwards mouse events |
-| `src/ui/paint.rs` | Records scene primitives onto an NSH canvas |
-| `src/ui/toolbar.rs` | Toolbar root: buttons from the toolbar model, clicks, hover, file drops, window dragging |
-| `src/ui/settings.rs` | Settings window root: settings and shortcuts pages, key recording by physical key |
-| `src/ui/welcome.rs` | Welcome window root |
-| `src/ui/kit.rs` | Colors and small widgets shared by Settings and Welcome |
-| `src/ui/icons.rs` | Embedded Lucide icons as SVG path data |
-| `src/model/guides.rs` | Guide model (pure data, unit-tested) |
-| `src/model/snap.rs` | Pixel edge detection, measurement scans, alignment check, element regions (pure, unit-tested) |
-| `src/model/measure.rs` | Unit conversion, spans, box coordinates (pure, unit-tested) |
-| `src/model/grid.rs` | Grid presets, line and column positions (pure, unit-tested), grid fills |
-| `src/model/design.rs` | Loading designs, scale from file names, difference image (pure, unit-tested) |
-| `src/platform/export.rs` | One-shot screenshots, cropping, PNG encoding (unit-tested) |
-| `src/platform/mac.rs` | AppKit / CoreGraphics: window setup, global cursor, cursor warping, safe areas, permissions |
-| `src/platform/capture/mod.rs` | On-demand ScreenCaptureKit stream (one, following the cursor's display), pixel reads, frame color space |
-| `src/platform/capture/setup.rs` | Building the stream: configuration, content filter, output |
-| `src/platform/capture/stream_state.rs` | Stream state: frame verdicts while switching displays, start / stop ordering, stop reasons |
-| `src/platform/color.rs` | Color: display color space → sRGB, copy formats, WCAG contrast (pure, unit-tested) |
-| `src/model/settings_model.rs` | Settings window model: rows with control and field for each, shortcuts page, key recording (unit-tested) |
-| `src/platform/status_item.rs` | Menu bar icon and menu (menu model pure, unit-tested) |
-| `src/platform/login_item.rs` | Launch at login (SMAppService) |
-| `src/platform/hotkeys.rs` | Global hotkeys: register / unregister, key groups, re-register after changes, pause while recording keys |
-| `src/model/shortcuts.rs` | Shortcut table: defaults, stored and displayed forms, conflict checks (pure, unit-tested) |
-| `src/model/url_scheme.rs` | `onspec://` links: parsing (unit-tested), queued for the next tick |
-| `src/platform/update.rs` | Update check: fetch and validate the appcast, compare versions |
-| `src/platform/update_install.rs` | Installing an update: download, verify, swap the app |
-| `src/i18n.rs` | Bilingual UI strings (`tr!` / `trf!` / `msg!`) |
-| `src/model/store.rs` | Persistence (lenient per-field parsing) |
-| `src/log.rs` | Logging to the terminal and the log file |
-| `assets/icons/` | Lucide icons (ISC license, see the LICENSE inside) |
-| `bundle/` | App bundling, DMG, release, local signing certificate, third-party license notices |
-| `scripts/` | Checks for untranslated UI strings and broken website links |
-| `website/` | Project website (GitHub Pages), the installer `install.sh` and the update feed `appcast.json` |
+| `src/model/` | Data and logic that call no macOS or UI framework API |
+| `src/ruler/` | App state and behavior: tools, input, capture, pins, annotations |
+| `src/scene/` | What each display should show, as plain data |
+| `src/ui/` | NSH interface: overlay, toolbar, Settings and Welcome windows |
+| `src/platform/` | macOS features: screen capture, OCR, hotkeys, menu bar, updates |
+| `bundle/` | Packaging, signing and release scripts |
+| `website/` | Project website, installer and update feed |
 | `integrations/raycast/` | Raycast extension and script commands |
+
+Code comments and logs are in Simplified Chinese. The [Chinese README](README.zh-CN.md) is the detailed manual, including known limitations and the release process.
 
 ## License
 
