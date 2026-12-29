@@ -1,0 +1,6 @@
+# 本机和 GitHub 上用同一个版本编译。升级时改这里，跑一遍测试，再看安装包大小有没有变
+[toolchain]
+channel = "1.100.0"
+profile = "minimal"
+components = ["clippy", "rustfmt"]
+targets = ["aarch64-apple-darwin", "x86_64-apple-darwin"]

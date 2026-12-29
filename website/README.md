@@ -34,7 +34,7 @@ Addresses carry no `.html`: link to `download`, `zh/support`, `./` for the home 
 |---|---|---|
 | `index.html` | `zh/index.html` | A sheet of glass lands on a running page, finds a button 2 px out and comes apart into five tools you can try; a recording of the app; four numbers; 12 features vs xScope 4 / PixelSnap 2, one row each with details, and the shortcut list; FAQ; download |
 | `download.html` | `zh/download.html` | The install line and the two DMGs on one sheet of glass; under it, folded away: first open of a DMG install, permission, uninstall, build from source |
-| `changelog.html` | `zh/changelog.html` | User-facing release notes; `make release` takes each release's GitHub notes from here (anchor `id="v0-1-0"` style) |
+| `changelog.html` | `zh/changelog.html` | User-facing release notes; the release workflow takes each release's GitHub notes from here (anchor `id="v0-1-0"` style) |
 | `privacy.html` | `zh/privacy.html` | Privacy policy |
 | `support.html` | `zh/support.html` | GitHub Issues, diagnostics export, troubleshooting FAQ |
 | `404.html` | (same file) | Not-found page; GitHub Pages serves it for any unknown path. In English, or in Chinese under `/zh/` |
@@ -107,4 +107,4 @@ oxipng -o max -s website/assets/favicon.png   # optional
 {"version": "0.1.0", "url": "https://hold-baby.github.io/onspec/download", "sha256": {"apple-silicon": "…", "intel": "…"}, "notes": {"zh": "…", "en": "…"}}
 ```
 
-Before a release, write the version's entries in both changelogs and the `notes` here by hand and commit them. `make release` (see `bundle/release.sh`) then writes `version` and the DMGs' `sha256` into this file, commits it, pushes the tag, creates the GitHub Release with both DMGs attached, and pushes the commit last: that redeploys Pages, and existing users can then update right away. The app downloads `Onspec-<chip>.dmg` from the release of that version and refuses it when the checksum differs. The `url` must be on the same host as the feed and use https, or the app ignores it; `make release` refuses to start when it isn't. Only builds made with `ONSPEC_APPCAST_URL` set check for updates, so local `make dev` / `make install` builds never hit the network.
+Before a release, write the version's entries in both changelogs and the `notes` here by hand and push them to `main`. `make release` then pushes the version tag, and `.github/workflows/release.yml` builds and signs both DMGs, creates the GitHub Release, and last commits `version` and the DMGs' `sha256` into this file and redeploys Pages: existing users can then update right away. The app downloads `Onspec-<chip>.dmg` from the release of that version and refuses it when the checksum differs. The `url` must be on the same host as the feed and use https, or the app ignores it; the release stops before building when it isn't. Only builds made with `ONSPEC_APPCAST_URL` set check for updates, so local `make dev` / `make install` builds never hit the network.

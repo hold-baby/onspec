@@ -39,7 +39,7 @@ make dev        # run a debug build with hotkey and click logging
 make cert       # once: create a local code-signing certificate in your login keychain
 make app        # only build target/release/Onspec.app, for this Mac's chip
 make dmg        # build local installers, one per chip: dist/Onspec-<version>-apple-silicon.dmg and -intel.dmg
-make release    # maintainers: build both DMGs, bump website/appcast.json, tag and publish to GitHub Releases
+make release    # maintainers: push the version tag; GitHub Actions builds, signs and publishes it
 ```
 
 - `make install` quits a running Onspec before replacing it; guides and settings live in your data file and survive upgrades. Install somewhere else with `ONSPEC_INSTALL_DIR=~/Applications make install`.

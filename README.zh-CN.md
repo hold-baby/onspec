@@ -62,7 +62,7 @@ make install    # 打包并安装 / 升级到 /Applications，装完自动打开
 make dev        # 调试运行，带快捷键/点击日志
 make app        # 只打包 target/release/Onspec.app，不安装（只编本机芯片）
 make dmg        # 出本机安装包，每种芯片一个：dist/Onspec-<版本>-apple-silicon.dmg、-intel.dmg
-make release    # 维护者发布：构建两种芯片的 DMG，更新 website/appcast.json，打 tag，传到 GitHub Releases（见 bundle/release.sh 开头）
+make release    # 维护者发布：打 tag 推上去，GitHub 上打包、签名、发布（见下面「发布」）
 ```
 
 自己构建的版本不检查更新（不编进更新地址，完全不联网）。
@@ -74,6 +74,18 @@ make release    # 维护者发布：构建两种芯片的 DMG，更新 website/a
 - 签名：有 `make cert` 建的证书时，系统按「bundle id + 证书」认应用，升级后屏幕录制授权保留；没有证书就退回 ad-hoc 签名，每次升级都可能要重新授权。
 - 证书是自签名的，只在本机用，钥匙串里显示「不受信任」是正常的，不影响签名。
 - 证书叫「Onspec Local Code Signing」。删除证书：在「钥匙串访问」里删掉它。
+
+### 发布
+
+打包、签名、上传都在 GitHub 上做（`.github/workflows/release.yml`），不依赖某一台 Mac：
+
+1. `Cargo.toml` 升版本号，两份 `website/changelog.html` 写好这一版，`website/appcast.json` 的 `notes` 改成这一版的说明，推到 main。
+2. 在任意一台电脑上 `make release`，或者在 GitHub 上给 main 建 `v<版本>` tag。
+3. 检查和两种芯片的打包都通过后，到这次运行的页面批准 `release`，它才会签名、发布、更新官网。
+
+想先试一遍：`make release-rehearsal` 推一个 `v<版本>-test.<n>` tag，同样打包、签名，但不发出去，安装包在那次运行的 Artifacts 里。
+
+发布证书的私钥是 `release` 这个 Environment 的 secret（`RELEASE_CERT_P12`、`RELEASE_CERT_PASSWORD`），只有 `v*` tag 能用，每次都要批准。GitHub 上存进去就读不出来，所以另外要有一份备份；证书丢了只能换新的，所有用户都要重新授权一次屏幕录制。
 
 启动一律从指针工具开始，不接管鼠标；`⌃⌥E` 进上次用的编辑工具（默认竖线：在屏幕上单击就出现一条竖线）。第一次启动会打开欢迎窗：授权、常用快捷键，「开始使用」直接进竖线工具；设置 › 关于 › 快速上手 可再打开。编辑工具下覆盖层盖在菜单栏上，只有 Onspec 自己的菜单栏图标可以点。应用不进 Dock，用菜单栏图标 › 退出或 `⌃⌥Q` 退出（工具栏的 ✕ 只是隐藏工具栏）。开机启动在设置窗口里打开（只对装进「应用程序」的 .app 有效，`make dev` 时不可用）。
 
@@ -246,7 +258,7 @@ open -g "onspec://capture"
 
 - 存档：`~/Library/Application Support/Onspec/guides.json`。参考线（含窗口绑定）、测量框、固定标注按显示器 UUID 保存，拔掉的显示器上的会保留，接回来时重新出现；同一个文件里还有设置（单位、长度缩放、取色格式、网格、截图位置、工具栏位置等）、参考线方案、设计稿叠加。每个字段单独宽松解析：手改写错只丢那一项；整个文件坏了会改名成 `guides.json.bad-<unix 秒>` 留着（带时间，再坏一次不会盖掉上一份）。写盘是先写临时文件、刷盘、再改名；写不进去（磁盘满、目录只读）时会弹一次提示。
 - 日志：`~/Library/Logs/Onspec.log`（超过 5MB 滚动一份），记录启动版本、授权状态、显示器、采集切换（切到哪块屏、第一帧尺寸、用时）、采集无回应、快捷键冲突、前台切换回指针、设置窗口开关、截图保存位置、退出（是否停流）。排查问题先看这里。
-- 崩溃：日志里「崩溃：」后面是原因、出错的文件和行号，再往下是调用栈。打包的版本去掉了函数名，调用栈只有一串偏移，还原用 `atos -o <没去掉函数名的程序> -offset <偏移…> | c++filt`（Intel 版加上 `-arch x86_64`），系统库里的那几层还原不了，会原样留着。这份程序要和出问题的那个包是同一次构建：发布的版本在 `dist/symbols/<版本>/<架构>`（`make release` 留下的，架构是日志里「调用栈」后面括号里的那个），自己用 `make install` 装的是 `target/release/onspec`。
+- 崩溃：日志里「崩溃：」后面是原因、出错的文件和行号，再往下是调用栈。打包的版本去掉了函数名，调用栈只有一串偏移，还原用 `atos -o <没去掉函数名的程序> -offset <偏移…> | c++filt`（Intel 版加上 `-arch x86_64`），系统库里的那几层还原不了，会原样留着。这份程序要和出问题的那个包是同一次构建：发布的版本在那一版 Release 的附件 `Onspec-symbols.tar.gz` 里（0.1.4 及更早的在当时打包那台 Mac 的 `dist/symbols/<版本>/`），文件名是架构（日志里「调用栈」后面括号里的那个），自己用 `make install` 装的是 `target/release/onspec`。
 
 ## 已知限制
 

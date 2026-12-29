@@ -1,0 +1,127 @@
+# 发布。推 tag 触发（本机 make release，或在 GitHub 上建 tag），不依赖某一台 Mac：
+#   v0.1.5         正式发布
+#   v0.1.5-test.1  演练：同样打包、签名，Release 只建草稿再删掉，不改 main。安装包在这次运行的 Artifacts 里
+#
+# prepare / check / build → sign（要在 GitHub 上批准）→ publish
+#
+# 私钥只在 sign 里出现：它是 `release` 这个 Environment 的 secret，只有 v* tag 能用，每次都要批准。编译和测试会运行
+# 第三方依赖的代码，所以分在别的任务里；sign 只跑仓库里的脚本和系统自带的工具。publish 能写仓库，但拿不到私钥。
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+      rehearsal: ${{ steps.check.outputs.rehearsal }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: The tag is on main
+        run: git merge-base --is-ancestor HEAD origin/main
+      - id: check
+        run: python3 bundle/release-check.py "$GITHUB_REF_NAME" --notes notes.md >> "$GITHUB_OUTPUT"
+      - run: cat notes.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: notes
+          path: notes.md
+
+  check:
+    needs: prepare
+    uses: ./.github/workflows/ci.yml
+
+  build:
+    needs: prepare
+    strategy:
+      matrix:
+        target: [aarch64-apple-darwin, x86_64-apple-darwin]
+    name: build ${{ matrix.target }}
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # 构建号是提交数
+          persist-credentials: false
+      - name: Build
+        env:
+          TARGETS: ${{ matrix.target }}
+          ONSPEC_APPCAST_URL: https://hold-baby.github.io/onspec/appcast.json
+        run: |
+          xcodebuild -version
+          xcrun --show-sdk-version
+          bundle/make-app.sh
+      # 打成 tar：artifact 不保留可执行权限。onspec 是没去掉函数名的那份，还原崩溃日志用
+      - run: tar -czf app.tar.gz "target/$TARGET/release/Onspec.app" "target/$TARGET/release/onspec"
+        env:
+          TARGET: ${{ matrix.target }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unsigned-${{ matrix.target }}
+          path: app.tar.gz
+          retention-days: 7
+
+  sign:
+    needs: [prepare, check, build]
+    runs-on: xcode-27
+    timeout-minutes: 20
+    environment: release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: unsigned-*
+          path: unsigned
+      - run: for archive in unsigned/*/app.tar.gz; do tar -xzf "$archive"; done
+      - name: Sign and package
+        env:
+          RELEASE_CERT_P12: ${{ secrets.RELEASE_CERT_P12 }}
+          RELEASE_CERT_PASSWORD: ${{ secrets.RELEASE_CERT_PASSWORD }}
+        run: bundle/sign-release.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: dist/release/
+
+  publish:
+    needs: [prepare, sign]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write # 建 Release，把 appcast.json 提交到 main
+      actions: write # 触发官网部署
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: dist/release
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: notes
+          path: dist
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          REHEARSAL: ${{ needs.prepare.outputs.rehearsal }}
+        run: bundle/publish-release.sh
