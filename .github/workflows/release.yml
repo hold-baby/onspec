@@ -47,10 +47,8 @@ jobs:
 
   build:
     needs: prepare
-    strategy:
-      matrix:
-        target: [aarch64-apple-darwin, x86_64-apple-darwin]
-    name: build ${{ matrix.target }}
+    # 要 macOS 27 的 SDK，界面效果才和本机打的一样。这种机器少，15 分钟分不到任务就被取消（到运行页面点 Re-run failed jobs），
+    # 所以两种芯片放在一个任务里，别的任务都用 macos-26
     runs-on: xcode-27
     timeout-minutes: 45
     steps:
@@ -60,25 +58,24 @@ jobs:
           persist-credentials: false
       - name: Build
         env:
-          TARGETS: ${{ matrix.target }}
+          TARGETS: aarch64-apple-darwin x86_64-apple-darwin
           ONSPEC_APPCAST_URL: https://hold-baby.github.io/onspec/appcast.json
         run: |
           xcodebuild -version
-          xcrun --show-sdk-version
+          sdk=$(xcrun --show-sdk-version)
+          [ "${sdk%%.*}" = 27 ] || { echo "SDK 是 ${sdk}，不是 27" >&2; exit 1; }
           bundle/make-app.sh
       # 打成 tar：artifact 不保留可执行权限。onspec 是没去掉函数名的那份，还原崩溃日志用
-      - run: tar -czf app.tar.gz "target/$TARGET/release/Onspec.app" "target/$TARGET/release/onspec"
-        env:
-          TARGET: ${{ matrix.target }}
+      - run: tar -czf app.tar.gz target/*-apple-darwin/release/Onspec.app target/*-apple-darwin/release/onspec
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: unsigned-${{ matrix.target }}
+          name: unsigned
           path: app.tar.gz
           retention-days: 7
 
   sign:
     needs: [prepare, check, build]
-    runs-on: xcode-27
+    runs-on: macos-26
     timeout-minutes: 20
     environment: release
     steps:
@@ -87,9 +84,8 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: unsigned-*
-          path: unsigned
-      - run: for archive in unsigned/*/app.tar.gz; do tar -xzf "$archive"; done
+          name: unsigned
+      - run: tar -xzf app.tar.gz
       - name: Sign and package
         env:
           RELEASE_CERT_P12: ${{ secrets.RELEASE_CERT_P12 }}

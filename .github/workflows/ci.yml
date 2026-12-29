@@ -12,18 +12,16 @@ permissions:
 
 jobs:
   rust:
-    strategy:
-      fail-fast: false
-      matrix:
-        task: [lint, test]
-    name: ${{ matrix.task }}
-    runs-on: xcode-27
+    name: lint and test
+    runs-on: macos-26
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: make ${{ matrix.task }}
+      - run: make lint
+      - run: make test
+        if: ${{ !cancelled() }}
 
   text:
     name: i18n and links
