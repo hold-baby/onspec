@@ -129,6 +129,17 @@ pub fn set_window_frame(window: &NSWindow, frame: Rect) {
     window.setFrame_display(to_cocoa(frame), true);
 }
 
+/// 同 `set_window_frame`，但滑过去（系统开着「减弱动态效果」时一步到位）。
+pub fn slide_window_frame(window: &NSWindow, frame: Rect) {
+    let to = to_cocoa(frame);
+    animate(RESIZE, || window.animator().setFrame_display(to, true), || {});
+}
+
+/// 窗口所在的屏上能放窗口的区域（去掉菜单栏和程序坞）；窗口不在任何屏上时 None。
+pub fn usable_area(window: &NSWindow) -> Option<Rect> {
+    window.screen().map(|screen| from_cocoa(screen.visibleFrame()))
+}
+
 /// 把面板改造成工具栏：无边框、非激活、所有 Space 可见、层级高于覆盖层、接收鼠标。
 pub fn configure_toolbar(ns_window: &NSWindow, frame: Rect) {
     ns_window.setStyleMask(NSWindowStyleMask::Borderless | NSWindowStyleMask::NonactivatingPanel);
@@ -145,7 +156,7 @@ pub fn configure_toolbar(ns_window: &NSWindow, frame: Rect) {
     ns_window.setIgnoresMouseEvents(false);
 }
 
-/// 工具栏收起、展开时变长变短的时长（秒）。
+/// 工具栏收起、展开时变长变短，欢迎窗跟着内容变高变矮的时长（秒）。
 const RESIZE: f64 = 0.2;
 /// 工具栏淡入淡出的时长（秒）。
 const FADE: f64 = 0.14;

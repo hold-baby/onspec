@@ -19,10 +19,10 @@ const KEYS: [(T, T); 6] = [
         T::new("竖线 / 横线工具：单击屏幕放线，拖线移动", "Vertical / horizontal guides: click to place, drag to move"),
     ),
     (
-        T::new("M 测距工具", "M Measure tool"),
+        T::new("M", "M"),
         T::new(
-            "进入编辑工具后按 M，测量光标下元素的尺寸和间距",
-            "In an editing tool, press M to measure the element under the cursor and its spacing",
+            "测距工具：在编辑工具里按，量光标下元素的尺寸和间距",
+            "Measure tool: in an editing tool, shows the size and spacing of the element under the cursor",
         ),
     ),
     (
