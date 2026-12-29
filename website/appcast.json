@@ -1,9 +1,9 @@
 {
-  "version": "0.1.3",
+  "version": "0.1.4",
   "url": "https://hold-baby.github.io/onspec/download",
   "sha256": {
-    "apple-silicon": "fa0dcace81d175751c6b1f4eb36f4c28d6e29611a425029f32edf505b3112b9f",
-    "intel": "b626529fe6f080d6af7d3a115548eb0f1d618ec13e2d84650c17f90390338d8a"
+    "apple-silicon": "b12097983bb8ce5639c574712b713c9b115d505685a591a50ee50b3bd715b22f",
+    "intel": "f7c003127acb5b25ebb91f03129a74d46afc8f352d9fa6cdd2cd73b1a31cf679"
   },
   "notes": {
     "zh": "以后更新不用再重新允许屏幕录制；这次还要最后允许一次。",
