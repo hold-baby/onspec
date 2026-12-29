@@ -12,14 +12,11 @@ use crate::bridge::{self, Feed, WelcomeFrame};
 use crate::model::welcome_model::{Permission, WelcomeAction, WelcomeButton, WelcomeModel};
 use crate::tr;
 use crate::ui::kit::{
-    ACTIVE, BG, DIM, FILL, LINE, LINK_HOVER, OK, ON_PRIMARY, PANEL, PRIMARY, PRIMARY_HOVER, PRIMARY_PRESSED, TEXT,
-    WARN, column, label, pressable, row, small,
+    ACCENT, BG, BUTTON, BUTTON_HOVER, BUTTON_PRESSED, CARD, LINE, LINK_HOVER, OK, ON_PRIMARY, PRIMARY, PRIMARY_HOVER,
+    PRIMARY_PRESSED, SECONDARY, TEXT, WARN, column, label, pressable, row, small,
 };
 use crate::ui::motion::{self, Eased};
 use crate::windows::WindowEvent;
-
-const FILL_HOVER: u32 = 0xFFFFFF24;
-const FILL_PRESSED: u32 = 0xFFFFFF33;
 
 #[derive(Clone, PartialEq, Props)]
 pub struct WelcomeProps {
@@ -119,7 +116,7 @@ fn body(model: &WelcomeModel, act: &Act) -> Vec<AnyElement> {
                         .justify_center()
                         .py(px(2.0))
                         .rounded(px(5.0))
-                        .bg(rgba(FILL))
+                        .bg(rgb(BUTTON))
                         .child(small(key.clone())),
                 )
                 .child(view().flex_1().min_w(px(0.0)).child(small(what.clone()))),
@@ -128,7 +125,7 @@ fn body(model: &WelcomeModel, act: &Act) -> Vec<AnyElement> {
     let link_act = act.clone();
     let link = view()
         .rounded(px(4.0))
-        .text_color(rgb(ACTIVE))
+        .text_color(rgb(ACCENT))
         .hover(|s| s.text_color(rgb(LINK_HOVER)))
         .active(|s| s.opacity(0.5))
         .eased_all()
@@ -147,14 +144,14 @@ fn body(model: &WelcomeModel, act: &Act) -> Vec<AnyElement> {
                 "Guides, rulers and annotated captures on your screen — for checking a build against the design."
             ),
             13.0,
-            DIM,
+            SECONDARY,
         )
         .into_element(),
         permission(model, act),
         row()
             .items_center()
             .justify_between()
-            .child(label(tr!("几个常用快捷键", "A few shortcuts"), 12.0, DIM))
+            .child(label(tr!("几个常用快捷键", "A few shortcuts"), 12.0, SECONDARY))
             .child(link)
             .into_element(),
         keys.into_element(),
@@ -173,8 +170,8 @@ fn footer(act: &Act) -> AnyElement {
         .pb(px(20.0))
         .child(label(
             tr!("以后从设置 › 关于 › 快速上手 再打开", "Reopen from Settings › About › Quick Start"),
-            11.0,
-            DIM,
+            12.0,
+            SECONDARY,
         ))
         .child(button(start, act))
         .into_element()
@@ -182,10 +179,12 @@ fn footer(act: &Act) -> AnyElement {
 
 fn permission(model: &WelcomeModel, act: &Act) -> AnyElement {
     let state = model.permission;
-    let note = |content: &'static str| label(content, 12.0, DIM);
+    let note = |content: &'static str| label(content, 12.0, SECONDARY);
     let (title, color, detail) = match state {
         Permission::Ready => (tr!("✓ 已授权屏幕录制", "✓ Screen Recording allowed"), OK, None),
-        Permission::Starting => (tr!("已授权，正在启动屏幕采集…", "Allowed — starting screen capture…"), DIM, None),
+        Permission::Starting => {
+            (tr!("已授权，正在启动屏幕采集…", "Allowed — starting screen capture…"), SECONDARY, None)
+        }
         Permission::Failed => (
             tr!("已授权，但屏幕采集没能启动", "Allowed, but screen capture didn't start"),
             WARN,
@@ -208,7 +207,7 @@ fn permission(model: &WelcomeModel, act: &Act) -> AnyElement {
     if let Some(detail) = detail {
         told = told.child(note(detail));
     }
-    let mut panel = column().gap(px(8.0)).p(px(12.0)).rounded(px(8.0)).bg(rgb(PANEL)).overflow_hidden().child(told);
+    let mut panel = column().gap(px(8.0)).p(px(12.0)).rounded(px(8.0)).bg(rgb(CARD)).overflow_hidden().child(told);
     if !model.buttons.is_empty() {
         let mut buttons = row().key("buttons").gap(px(8.0));
         for b in &model.buttons {
@@ -233,7 +232,7 @@ fn button(b: WelcomeButton, act: &Act) -> View {
         let face = face.bg(rgb(PRIMARY)).hover(|s| s.bg(rgb(PRIMARY_HOVER))).active(|s| s.bg(rgb(PRIMARY_PRESSED)));
         (face, ON_PRIMARY)
     } else {
-        (face.bg(rgba(FILL)).hover(|s| s.bg(rgba(FILL_HOVER))).active(|s| s.bg(rgba(FILL_PRESSED))), TEXT)
+        (face.bg(rgb(BUTTON)).hover(|s| s.bg(rgb(BUTTON_HOVER))).active(|s| s.bg(rgb(BUTTON_PRESSED))), TEXT)
     };
     pressable(face.eased().child(label(b.label, 13.0, ink)), b.label, move |_| act(action))
 }

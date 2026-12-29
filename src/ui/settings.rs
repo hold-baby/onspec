@@ -25,40 +25,19 @@ use crate::model::shortcuts::{self, Group};
 use crate::platform::mac::Mods;
 use crate::ui::icons;
 use crate::ui::kit::{
-    LINE, ON_PRIMARY, PRIMARY, PRIMARY_HOVER, PRIMARY_PRESSED, WARN, column, emphasized, label, pressable, row,
+    BG, BUTTON, BUTTON_HOVER, BUTTON_PRESSED, CARD, LINE, ON_PRIMARY, PRIMARY, PRIMARY_HOVER, PRIMARY_PRESSED,
+    SECONDARY, SEPARATOR, SIDEBAR, SIDEBAR_HOVER, SIDEBAR_SELECTED, TEXT, WARN, column, emphasized, label, pressable,
+    row,
 };
 use crate::ui::motion::{self, Eased};
 use crate::ui::overlay::mods;
 use crate::windows::WindowEvent;
 use controls::{capsule, categories, on_tap, segments, stepper, swatches, tab, tab_list, toggle};
 
-// 设置窗的深色配色
-/// 窗口底色（右侧内容区）；窗口层也用它铺 NSWindow 的底，免得打开时先闪一下别的颜色。
-pub const WINDOW_BG: [u8; 3] = [0x0B, 0x0F, 0x13];
-const BG: u32 = 0x0B0F13;
-const SIDEBAR: u32 = 0x0F1217;
-const CARD: u32 = 0x12161A;
-/// 侧栏选中行。
-const SELECTED: u32 = 0x191D22;
-/// 侧栏悬停行。
-const SIDEBAR_HOVER: u32 = 0x15191E;
-const SEPARATOR: u32 = 0x26292D;
-const TEXT: u32 = 0xE1EAF1;
-const SECONDARY: u32 = 0x8A9096;
-const ACCENT: u32 = 0x0676FD;
-const TOGGLE_OFF: u32 = 0x292D30;
-const SEGMENT_TRACK: u32 = 0x24282C;
-const SEGMENT_ON: u32 = 0x41464B;
-const SEGMENT_HOVER: u32 = 0x2E3338;
-/// 分段按钮、分类里没选中的字。
-const SEGMENT_TEXT: u32 = 0xC2C8CE;
-/// 胶囊按钮、键帽。
-const BUTTON: u32 = 0x22262A;
-const BUTTON_HOVER: u32 = 0x2D3237;
-const BUTTON_PRESSED: u32 = 0x3A4046;
-const FIELD: u32 = 0x1C1D20;
-const FIELD_BORDER: u32 = 0x2B2D30;
-
+/// 卡片里的内容、卡片外的小节标题和说明离卡片左右边多远：写在一处，几样的字才在同一条线上。
+const INSET: f32 = 12.0;
+/// 侧栏每行、版本号离选中底色左右边多远。
+const SIDEBAR_INSET: f32 = 6.0;
 /// 侧栏宽度。
 const SIDEBAR_W: f32 = 200.0;
 /// 顶上一条（标题栏，含红绿灯）的高度：窗口层装了一条空的统一工具栏，红绿灯落在这条正中。
@@ -216,7 +195,7 @@ fn sidebar(current: Page, version: &str, act: &Act) -> AnyElement {
             .left(px(0.0))
             .right(px(0.0))
             .rounded(px(8.0))
-            .bg(rgb(SELECTED))
+            .bg(rgb(SIDEBAR_SELECTED))
             .follow(Some(selected))
             .follow_transition(Some(motion::slide())),
     );
@@ -247,14 +226,15 @@ fn sidebar(current: Page, version: &str, act: &Act) -> AnyElement {
         .window_drag(true)
         .justify_between()
         .child(list)
-        .child(view().px(px(8.0)).child(label(version.to_owned(), 11.0, SECONDARY)))
+        .child(view().px(px(SIDEBAR_INSET)).child(label(version.to_owned(), 12.0, SECONDARY)))
         .into_element()
 }
 
 fn sidebar_row(e: &'static Entry, selected: bool, act: &Act) -> View {
     let title = emphasized(e.page.title(), 13.0, selected, (TEXT, TEXT), FontWeight::SEMIBOLD);
-    let line = row().h(px(32.0)).px(px(6.0)).gap(px(8.0)).items_center().rounded(px(8.0)).eased();
-    let line = if selected { line } else { line.hover(|s| s.bg(rgb(SIDEBAR_HOVER))).active(|s| s.bg(rgb(SELECTED))) };
+    let line = row().h(px(32.0)).px(px(SIDEBAR_INSET)).gap(px(8.0)).items_center().rounded(px(8.0)).eased();
+    let line =
+        if selected { line } else { line.hover(|s| s.bg(rgb(SIDEBAR_HOVER))).active(|s| s.bg(rgb(SIDEBAR_SELECTED))) };
     tab(line.child(tile(e)).child(title), e.page.title(), selected, SettingsAction::ShowPage(e.page), act)
 }
 
@@ -304,13 +284,13 @@ fn page_scroll(
         .into_element()
 }
 
-/// 卡片：圆角深底，行与行之间一条左右各缩进 12pt 的细线。每行带一个名字：增减行时认得出哪一行是原来的。
+/// 卡片：圆角深底，行与行之间一条左右各缩进 `INSET` 的细线。每行带一个名字：增减行时认得出哪一行是原来的。
 fn card(rows: impl IntoIterator<Item = (String, AnyElement)>) -> AnyElement {
     // 增减行时卡片的高度是滑过去的，淡入的行不能先露在卡片外面
     let mut out = column().rounded(px(10.0)).bg(rgb(CARD)).overflow_hidden();
     for (i, (name, r)) in rows.into_iter().enumerate() {
         let line = column().key(name);
-        let line = if i > 0 { line.child(view().h(px(1.0)).mx(px(12.0)).bg(rgb(SEPARATOR))) } else { line };
+        let line = if i > 0 { line.child(view().h(px(1.0)).mx(px(INSET)).bg(rgb(SEPARATOR))) } else { line };
         out = out.child(line.child(r));
     }
     out.into_element()
@@ -321,7 +301,7 @@ fn section_header(title: &str, first: bool) -> View {
     row()
         .items_center()
         .justify_between()
-        .px(px(10.0))
+        .px(px(INSET))
         .pt(px(if first { 0.0 } else { 22.0 }))
         .pb(px(8.0))
         .child(label(title, 13.0, TEXT).font_weight(FontWeight::SEMIBOLD).role(AccessibilityRole::Header))
@@ -329,7 +309,7 @@ fn section_header(title: &str, first: bool) -> View {
 
 /// 卡片下面的灰色小字说明。
 fn footnote(content: impl Into<String>, color: u32) -> AnyElement {
-    view().px(px(10.0)).pt(px(8.0)).child(label(content, 11.0, color)).into_element()
+    view().px(px(INSET)).pt(px(8.0)).child(label(content, 12.0, color)).into_element()
 }
 
 /// 设置项标签里括号中的补充说明拆出来作副标题：「吸附到边缘（按住 ⌘ 临时取反）」→「吸附到边缘」+「按住 ⌘ 临时取反」。
@@ -419,13 +399,13 @@ fn setting_row(item: &'static Item, row_state: &Row, act: &Act) -> AnyElement {
     };
     let mut title = column().flex_1().min_w(px(150.0)).gap(px(1.0)).child(label(name, 13.0, TEXT));
     for sub in hint.map(sentence).into_iter().chain(row_state.note.clone()) {
-        title = title.child(label(sub, 11.0, SECONDARY));
+        title = title.child(label(sub, 12.0, SECONDARY));
     }
-    let line = row().items_center().gap(px(16.0)).min_h(px(40.0)).px(px(12.0)).py(px(8.0)).child(title);
+    let line = row().items_center().gap(px(16.0)).min_h(px(40.0)).px(px(INSET)).py(px(8.0)).child(title);
     // 控件一律靠右；选项多（取色格式 7 个）的放到标签下面占一整行，不挤成两行、剩一个孤零零的
     let wide = matches!(item.control, Control::Choice(options) if options.len() > 5);
     let line = if wide {
-        column().child(line).child(row().px(px(12.0)).pb(px(10.0)).child(control))
+        column().child(line).child(row().px(px(INSET)).pb(px(10.0)).child(control))
     } else {
         line.child(row().flex_shrink(1.0).min_w(px(0.0)).justify_end().child(control))
     };
@@ -482,12 +462,12 @@ fn fn_notice(act: &Act) -> AnyElement {
                 "这台 Mac 的键盘上，F 键默认是调亮度、音量。想单按就在系统设置 › 键盘 › 键盘快捷键 › 功能键 里打开「将 F1、F2 等键用作标准功能键」；也可以直接用旁边的备用键。",
                 "On this Mac the F keys change brightness and volume. To use them alone, turn on “Use F1, F2, etc. keys as standard function keys” in System Settings › Keyboard › Keyboard Shortcuts › Function Keys, or use the alternative keys below."
             ),
-            11.0,
+            12.0,
             SECONDARY,
         ));
     let title = crate::tr!("键盘设置…", "Keyboard Settings…");
     let open = on_tap(capsule(title), title, act, |_| SettingsAction::OpenKeyboardSettings);
-    let line = row().items_center().gap(px(16.0)).px(px(12.0)).py(px(10.0)).child(text).child(open);
+    let line = row().items_center().gap(px(16.0)).px(px(INSET)).py(px(10.0)).child(text).child(open);
     column().pb(px(16.0)).child(card([("fn".to_owned(), line.into_element())])).into_element()
 }
 
@@ -511,7 +491,7 @@ fn hotkeys_section(model: &SettingsModel, sorted: &Motion, act: &Act) -> AnyElem
     let list = list
         .child(footnote(
             crate::tr!(
-                "点击右侧录入快捷键。字符键请加 ⌃，或用 ⌘ 搭配其他修饰键。也可用 F 键。Esc 取消，⌫ 停用。",
+                "点击右侧录入。字符键请加 ⌃，或用 ⌘ 搭配其他修饰键。也可用 F 键。Esc 取消，⌫ 停用。",
                 "Click to record. For character keys, use ⌃ or combine ⌘ with another modifier. F keys also work. Esc cancels, ⌫ disables."
             ),
             SECONDARY,
@@ -546,14 +526,14 @@ fn hotkey_row(line: &HotkeyRow, act: &Act) -> AnyElement {
     };
     let mut title = column().flex_1().min_w(px(0.0)).gap(px(1.0)).child(label(line.label, 13.0, TEXT));
     if let Some(message) = &line.message {
-        title = title.child(label(message.clone(), 11.0, WARN));
+        title = title.child(label(message.clone(), 12.0, WARN));
     }
-    let mut out = row().items_center().gap(px(12.0)).min_h(px(40.0)).px(px(12.0)).py(px(8.0)).child(title);
+    let mut out = row().items_center().gap(px(12.0)).min_h(px(40.0)).px(px(INSET)).py(px(8.0)).child(title);
     if line.changed && !line.recording {
-        out = out.child(label(crate::tr!("已改", "Changed"), 11.0, SECONDARY));
+        out = out.child(label(crate::tr!("已改", "Changed"), 12.0, SECONDARY));
     }
     if let Some(also) = &line.also {
-        out = out.child(label(crate::trf!("或 {also}", "or {also}"), 11.0, SECONDARY));
+        out = out.child(label(crate::trf!("或 {also}", "or {also}"), 12.0, SECONDARY));
     }
     let name = format!("{}: {}", line.label, line.key);
     // 录键时焦点要在这个键帽上：留在别的分组上的话，方向键会先被那一组拿去（读屏按按钮不会带走焦点）
@@ -575,7 +555,7 @@ fn reference_section(model: &SettingsModel, sorted: &Motion, act: &Act) -> AnyEl
     let rows = lines.iter().map(|line| {
         let text = row()
             .min_h(px(32.0))
-            .px(px(12.0))
+            .px(px(INSET))
             .py(px(6.0))
             .items_center()
             // 子项默认不收缩，包一层能缩的，长句子才会换行
