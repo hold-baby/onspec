@@ -510,6 +510,7 @@ impl Ruler {
                     Recording::Reject(message) => ui.hotkey_message = Some(message),
                     Recording::Save(hotkeys) => {
                         ui.hotkey_message = None;
+                        ui.before_reset = None;
                         self.set_settings(Settings { hotkeys, ..self.settings.clone() });
                         self.stop_recording(ui);
                     }
@@ -518,7 +519,16 @@ impl Ruler {
             SettingsAction::ResetHotkeys => {
                 self.stop_recording(ui);
                 ui.hotkey_message = None;
+                if !self.settings.hotkeys.is_empty() {
+                    ui.before_reset = Some(self.settings.hotkeys.clone());
+                }
                 self.set_settings(Settings { hotkeys: Default::default(), ..self.settings.clone() });
+            }
+            SettingsAction::UndoResetHotkeys => {
+                self.stop_recording(ui);
+                if let Some(hotkeys) = ui.before_reset.take() {
+                    self.set_settings(Settings { hotkeys, ..self.settings.clone() });
+                }
             }
             SettingsAction::OpenKeyboardSettings => mac::open_keyboard_settings(),
             // 开机启动、授权、功能键都可能刚在系统设置里被改过：回到这个窗口时重新查
