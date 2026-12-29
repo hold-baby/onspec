@@ -62,7 +62,7 @@
       <div class="asks">
         <details><summary><strong>为什么需要屏幕录制权限？</strong></summary><p>放大镜、边缘吸附、测到像素边缘、对齐检查和取色都要读屏幕像素。Onspec 不录视频，也不把画面发到任何地方；不需要辅助功能和输入监控权限。</p></details>
         <details><summary><strong>macOS 提示无法打开 Onspec。</strong></summary><p>用 DMG 安装会遇到，因为 Onspec 没有 Apple 开发者 ID 签名。最省事的办法是改用<a href="download">终端命令安装</a>，也可以手动放行一次。macOS 15 及以上：打开「系统设置 ▸ 隐私与安全性」，在关于 Onspec 的提示旁点<strong>「仍要打开」</strong>。macOS 14：在「应用程序」里右键 Onspec，选<strong>「打开」</strong>。详见<a href="download#first-open">下载页</a>。</p><p>如果提示的是这台 Mac 不支持此应用程序，说明在 Intel 机型上装了 Apple 芯片版，<a href="download#dmg">换成 Intel 版</a>即可。</p></details>
-        <details><summary><strong>升级之后放大镜和吸附不工作了。</strong></summary><p>每个版本的签名都不一样，macOS 可能把升级后的应用当成新应用，即使屏幕录制里还显示已允许。在「系统设置 ▸ 隐私与安全性 ▸ 屏幕录制」里选中 Onspec，用 − 按钮移除，再打开 Onspec，按提示重新允许。</p></details>
+        <details><summary><strong>升级之后放大镜和吸附不工作了。</strong></summary><p>升级会保留授权，但从 0.1.3 及更早的版本升上来时，macOS 会把它当成新应用，即使屏幕录制里还显示已允许。在「系统设置 ▸ 隐私与安全性 ▸ 屏幕录制」里选中 Onspec，用 − 按钮移除，再打开 Onspec，按提示重新允许。</p></details>
         <details><summary><strong>已经授权了屏幕录制，警告还在。</strong></summary><p>Onspec 每隔几秒会重新检查，授权后自动启用放大镜和吸附。部分 macOS 版本要重启应用新授权才生效：点系统弹出的「退出并重新打开」，或在欢迎窗（设置 ▸ 关于 ▸ 快速上手）里点「重新启动」。</p></details>
         <details><summary><strong>菜单栏里找不到 Onspec 的图标。</strong></summary><p>带刘海的 MacBook 上，菜单栏图标放不下时会被刘海挡住（外接屏的菜单栏上看得到）。按住 <kbd>⌘</kbd> 把 Onspec 图标往右拖，或用 Ice 这类菜单栏管理工具。浮动工具栏不受影响。</p></details>
         <details><summary><strong>macOS 隔一段时间就问一次是否继续允许 Onspec 录屏。</strong></summary><p>较新的 macOS 会定期请你重新确认拥有屏幕录制权限的应用。这个提示来自系统，不是 Onspec。选择继续允许，放大镜和吸附就照常工作；如果拒绝，这些功能会停下，直到你在「系统设置 ▸ 隐私与安全性 ▸ 屏幕录制」里重新允许。</p></details>

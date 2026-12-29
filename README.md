@@ -18,7 +18,7 @@ It downloads the latest release for your Mac's chip, puts Onspec in Applications
 
 Then allow Onspec under System Settings ▸ Privacy & Security ▸ Screen Recording (called *Screen & System Audio Recording* on macOS 15) when it asks.
 
-**Update:** when a new version is out, Onspec shows a notice; choose **Update to Onspec x.y.z** in the menu bar icon's menu and it downloads, checks and installs it, then reopens. Before 0.1.3, or if that fails, run the same line again. Guides and settings are kept. Release builds are ad-hoc signed, so you need to allow Screen Recording again after an update; Onspec opens a window for that. Automatic update checks can be turned off in Settings.
+**Update:** when a new version is out, Onspec shows a notice; choose **Update to Onspec x.y.z** in the menu bar icon's menu and it downloads, checks and installs it, then reopens. Before 0.1.3, or if that fails, run the same line again. Guides and settings are kept. Updates keep the Screen Recording permission, except when updating from 0.1.3 or earlier: those builds had no fixed signature, so you allow it once more, and Onspec opens a window for that. Automatic update checks can be turned off in Settings.
 
 Options go in front of `bash`: `ONSPEC_VERSION=0.1.0` installs that version, `ONSPEC_INSTALL_DIR=~/Applications` installs somewhere else.
 

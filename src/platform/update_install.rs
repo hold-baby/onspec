@@ -208,6 +208,7 @@ mod tests {
 
     /// 真的下载、校验、替换一遍。要本机起一个放着 appcast.json 和 DMG 的服务，用环境变量指过来：
     /// `UPDATE_FEED=http://127.0.0.1:8790/appcast.json UPDATE_APP=/tmp/x/Onspec.app cargo test -- --ignored updates_for_real`
+    /// 新旧两版用同一张证书签时再加 `UPDATE_KEEPS_PERMISSION=1`。
     #[test]
     #[ignore = "要本机服务和一份可以替换的应用"]
     fn updates_for_real() {
@@ -219,7 +220,8 @@ mod tests {
         let err = prepare(&wrong, Path::new(&app), &feed).unwrap_err();
         assert!(crate::i18n::with_lang(crate::i18n::Lang::En, || format!("{err}")).contains("checksum"), "{err}");
         let staged = prepare(&cast, Path::new(&app), &feed).unwrap();
-        assert!(staged.loses_permission, "ad-hoc 签名换了版本，授权不会保留");
+        let keeps = std::env::var_os("UPDATE_KEEPS_PERMISSION").is_some();
+        assert_eq!(staged.loses_permission, !keeps, "同一张证书签的保留授权，ad-hoc 签名的不保留");
         assert!(same_app_to_macos(Path::new(&app), Path::new(&app)));
         staged.swap().unwrap();
         assert!(super::super::mac::relaunch(Path::new(&app), Some(&staged.into_leftovers()), Some(false)));

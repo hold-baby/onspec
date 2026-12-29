@@ -7,7 +7,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 TARGETS="aarch64-apple-darwin x86_64-apple-darwin" bundle/make-app.sh
-VERSION=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+VERSION="${ONSPEC_VERSION:-$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)}"
 
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT

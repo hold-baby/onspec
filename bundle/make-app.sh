@@ -6,7 +6,8 @@
 # LSUIElement：不进 Dock、不进 ⌘Tab。
 #
 # 签名（都开 hardened runtime，本机构建和对外发布的运行环境一致）：
-# - 设了 DEVELOPER_ID（「Developer ID Application: 名字 (TEAMID)」）：用它签，带时间戳。对外发布默认不设（make release 走 ad-hoc）。
+# - 设了 DEVELOPER_ID（「Developer ID Application: 名字 (TEAMID)」）：用它签，带时间戳。
+# - 设了 SIGN_CERT（证书名或指纹）：用这张签，没有就失败；SIGN_KEYCHAIN 指定它在哪个钥匙串里。对外发布用它（release-signing.sh）。
 # - 钥匙串里有 `make cert` 建的本机证书：用它签，系统按「bundle id + 证书」认应用，升级保留授权。
 # - 都没有：ad-hoc 签名（每次构建都不一样，系统可能要求重新授权屏幕录制）。
 # 默认只编本机芯片。TARGETS="aarch64-apple-darwin x86_64-apple-darwin"：每个目标各出一个 target/<目标>/release/Onspec.app
@@ -14,15 +15,22 @@
 # 许可：项目自己的 LICENSE、NOTICE 复制进 Contents/Resources/；bundle/third-party-licenses.py 生成
 # Contents/Resources/THIRD-PARTY-LICENSES.txt（都在签名前写入，一起封进签名）；
 # 有依赖的许可不满足分发条件时脚本失败，构建跟着失败。
+# ONSPEC_VERSION=0.1.3.1：打测试版时换个版本号，不用改 Cargo.toml。
 # ONSPEC_APPCAST_URL=https://…/appcast.json：编进更新检查地址；不设就不检查更新（见 src/platform/update.rs）。
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-CERT="Onspec Local Code Signing"
-IDENTITIES=$(security find-identity -p codesigning)
-grep -qF "\"$CERT\"" <<<"$IDENTITIES" || CERT=""
+CERT="${SIGN_CERT:-Onspec Local Code Signing}"
+IDENTITIES=$(security find-identity -p codesigning ${SIGN_KEYCHAIN:+"$SIGN_KEYCHAIN"})
+if ! grep -qF -e "\"$CERT\"" -e " $CERT " <<<"$IDENTITIES"; then
+  if [ -n "${SIGN_CERT:-}" ]; then
+    echo "钥匙串里没有证书「${SIGN_CERT}」" >&2
+    exit 1
+  fi
+  CERT=""
+fi
 BUNDLE_ID=io.github.hold-baby.onspec
-VERSION=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+VERSION="${ONSPEC_VERSION:-$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)}"
 # 构建号用提交数，只增不减；带上提交号，工作区有未提交改动时标 dirty，装上后在日志和帮助里能认出是哪一版
 BUILD=$(git rev-list --count HEAD)
 COMMIT=$(git rev-parse --short HEAD)
@@ -60,7 +68,7 @@ package() {
     "${sign[@]}" --timestamp --sign "$DEVELOPER_ID" "$app"
     signed="Developer ID「${DEVELOPER_ID}」"
   elif [ -n "$CERT" ]; then
-    "${sign[@]}" --sign "$CERT" "$app"
+    "${sign[@]}" ${SIGN_KEYCHAIN:+--keychain "$SIGN_KEYCHAIN"} --sign "$CERT" "$app"
     signed="证书「${CERT}」"
   else
     "${sign[@]}" --sign - "$app"

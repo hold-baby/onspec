@@ -8,11 +8,12 @@
 # 发布前先做好并提交：Cargo.toml 升版本号；website/changelog.html 和 website/zh/changelog.html 写好这一版
 # （锚点 id="v0-1-0" 这种，日期改成发布当天）；website/appcast.json 的 notes 改成这一版的说明。脚本只改 appcast.json 的 version 和 sha256。
 #
-# 签名：没有 Developer ID，默认 ad-hoc 签名（hardened runtime 照开），也不公证。用 website/install.sh 安装的不受影响
+# 签名：没有 Developer ID，用自签名的发布证书签（hardened runtime 照开），也不公证。用 website/install.sh 安装的不受影响
 # （curl 下载的文件没有隔离标记）；自己下载 DMG 安装的，第一次打开时 macOS 会拦：macOS 15 要到 系统设置 ▸ 隐私与安全性 ▸ 仍要打开；macOS 14 在「应用程序」里右键 Onspec ▸ 打开。
-# ad-hoc 签名每次构建都不一样，升级后系统可能要求重新授权屏幕录制。设了 DEVELOPER_ID 时 make-app.sh 改用它签。
+# 每一版都用同一张证书（bundle/make-release-cert.sh 建的），系统按它认应用，升级后屏幕录制授权才能保留。0.1.3 及更早是 ad-hoc 签名，
+# 从那些版本升上来要重新授权一次。
 #
-# 需要：工作区干净；装好 gh 并已登录（gh auth login），origin 指向 GitHub 上的仓库。
+# 需要：工作区干净；这台 Mac 上有发布证书的私钥；装好 gh 并已登录（gh auth login），origin 指向 GitHub 上的仓库。
 # ONSPEC_APPCAST_URL：更新检查地址，默认 https://hold-baby.github.io/onspec/appcast.json，编进 app 以后改不了。
 #
 # 开工前拦下的情况（都是发出去以后没法补救的）：工作区有没提交的改动、这个版本号已经打在别的提交上、
@@ -65,6 +66,9 @@ if feed.scheme != "https" or not feed.hostname:
 if page.scheme != "https" or page.hostname != feed.hostname:
     sys.exit(f"{path} 的 url（{page.geturl()}）和更新地址不在同一个 https 主机（{feed.hostname}）")
 PY
+
+# 证书不对就别往下走：发出去以后，所有用户都要重新授权
+source bundle/release-signing.sh
 
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
@@ -129,13 +133,17 @@ print("Apple menu ▸ About This Mac shows Chip on Apple silicon and Processor o
 print()
 print("Onspec isn't signed with an Apple Developer ID, so macOS blocks a DMG install the first time you open it.")
 print("On macOS 15 or later, go to System Settings ▸ Privacy & Security and click Open Anyway; on macOS 14,")
-print("right-click Onspec in Applications and choose Open. After an update you may need to grant")
-print("Screen Recording again.")
+print("right-click Onspec in Applications and choose Open.")
+print()
+print("Updating from 0.1.3 or earlier? Allow Screen Recording once more. Later updates keep it.")
 PY
 
 make lint test i18n-check site-check
 
 ONSPEC_APPCAST_URL="$FEED" bundle/make-dmg.sh
+for target in aarch64-apple-darwin x86_64-apple-darwin; do
+  check_release_signature "target/$target/release/Onspec.app"
+done
 # Release 附件的文件名不带版本号：安装脚本、官网和 README 的下载链接是 releases/latest/download/<文件名>
 cp "dist/Onspec-${VERSION}-apple-silicon.dmg" dist/Onspec-apple-silicon.dmg
 cp "dist/Onspec-${VERSION}-intel.dmg" dist/Onspec-intel.dmg

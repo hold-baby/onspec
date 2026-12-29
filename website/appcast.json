@@ -6,7 +6,7 @@
     "intel": "b626529fe6f080d6af7d3a115548eb0f1d618ec13e2d84650c17f90390338d8a"
   },
   "notes": {
-    "zh": "有新版本时点一下就能更新；菜单栏的菜单更短了。",
-    "en": "Update with one click from now on, and a shorter menu bar menu."
+    "zh": "以后更新不用再重新允许屏幕录制；这次还要最后允许一次。",
+    "en": "Later updates keep Screen Recording allowed. This one asks one last time."
   }
 }

@@ -1,4 +1,4 @@
-.PHONY: dev test lint app install cert dmg release icon site site-check i18n-check
+.PHONY: dev test lint app install cert release-cert dmg release icon site site-check i18n-check
 
 dev: ## 调试运行（继承当前终端的屏幕录制授权），RUST_LOG=onspec=debug 看快捷键与点击日志
 	RUST_LOG=onspec=debug cargo run
@@ -19,10 +19,13 @@ install: ## 从源码打包并安装 / 升级到 /Applications/Onspec.app（会�
 cert: ## 在登录钥匙串里建本机代码签名证书（只需一次；有了它升级不用重新授权屏幕录制）
 	bundle/make-cert.sh
 
+release-cert: ## 建对外发布用的签名证书（整个项目只做一次；换了 Mac 时从备份导入）
+	bundle/make-release-cert.sh
+
 dmg: ## 出本机安装包，每种芯片一个：dist/Onspec-<版本>-apple-silicon.dmg、-intel.dmg（对外发布用 make release）
 	bundle/make-dmg.sh
 
-release: ## 对外发布到 GitHub Releases：检查 + 两种芯片的 DMG（ad-hoc 签名），更新 appcast.json，打 tag 推送，gh release create（细节见 bundle/release.sh）
+release: ## 对外发布到 GitHub Releases：检查 + 两种芯片的 DMG（发布证书签名），更新 appcast.json，打 tag 推送，gh release create（细节见 bundle/release.sh）
 	bundle/release.sh
 
 icon: ## 重新生成 bundle/AppIcon.icns（改了 bundle/icon/make-icon.swift 后）
