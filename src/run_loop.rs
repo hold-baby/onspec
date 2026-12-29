@@ -82,6 +82,7 @@ pub fn start(mtm: MainThreadMarker) {
         mac::screen_capture_access(false)
     );
     let mut ruler = Ruler::new(saved, hotkeys);
+    ruler.welcome_unless_granted(mac::screen_capture_access(false));
     ruler.report_hotkey_failures(true);
     ruler.greet_after_update(std::env::args().skip(1));
     ruler.install_status_item();

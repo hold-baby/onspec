@@ -1,4 +1,4 @@
-//! 首次启动与屏幕录制授权：首启从指针工具开始并弹欢迎窗；没授权时定时复查，授权了直接启用采集；
+//! 首次启动与屏幕录制授权：首启从指针工具开始并弹欢迎窗，之后启动时没授权也弹；没授权时定时复查，授权了直接启用采集；
 //! 复查不生效时由欢迎窗「重新启动」兜底；导出诊断信息。
 
 use std::path::PathBuf;
@@ -30,7 +30,7 @@ pub struct Onboarding {
     grants: u64,
     /// 复查到授权、重启了采集：等采集真正就绪时再告诉用户（启动也可能失败）。
     announce_ready: bool,
-    /// 首启：下一个 tick 打开欢迎窗（Ruler 刚建好时还没有 App 上下文）。
+    /// 首启，或启动时没有屏幕录制授权：下一个 tick 打开欢迎窗（Ruler 刚建好时还没有 App 上下文）。
     show_welcome: bool,
     /// 欢迎窗里点了「重新启动」，下一个 tick 执行。
     relaunch: bool,
@@ -64,8 +64,28 @@ impl Ruler {
         self.request_permission();
     }
 
+    /// 启动时：没有屏幕录制授权就打开欢迎窗带用户去授权，不等用到时才说。每次启动都查，不只是首启。
+    pub fn welcome_unless_granted(&mut self, granted: bool) {
+        self.onboarding.show_welcome |= !granted;
+    }
+
+    /// 没授权就截图：打开欢迎窗，那里有「去授权」。toast 画在穿透的覆盖层上点不了，系统授权框又只弹第一次，
+    /// 单靠它们用户找不到入口。这里不向系统申请，免得授权框和欢迎窗叠在一起；点「去授权」时才申请。
+    pub(super) fn capture_needs_permission(&mut self) {
+        log::info!("截图：没有屏幕录制授权，打开欢迎窗");
+        self.toast_for(
+            crate::tr!(
+                "截图需要屏幕录制授权：请在打开的窗口里点「去授权」",
+                "Capture needs Screen Recording permission: click Allow… in the window that opened"
+            ),
+            Duration::from_secs(5),
+        );
+        self.open_welcome();
+        self.touch();
+    }
+
     /// 向系统申请一次：Onspec 这样才会出现在系统设置的列表里（没申请过的要自己用 + 添加），第一次还会弹系统授权框。
-    pub(super) fn request_permission(&mut self) {
+    fn request_permission(&mut self) {
         // 已经授权（只是打开系统设置看看）：没什么可等的，也不提示
         if mac::screen_capture_access(false) {
             return;
@@ -283,6 +303,29 @@ mod tests {
         r.watch_permission(false);
         r.watch_permission(true);
         assert_eq!(r.onboarding.permission_check_at, Some(now), "去授权之后不取消也不推迟");
+    }
+
+    #[test]
+    fn every_launch_without_permission_opens_the_welcome_window() {
+        for (first_run, granted, opens) in
+            [(false, false, true), (false, true, false), (true, true, true), (true, false, true)]
+        {
+            let mut r = Ruler::new(Saved { first_run, ..Saved::default() }, None);
+            r.take_effects();
+            r.welcome_unless_granted(granted);
+            r.poll_onboarding();
+            let opened = r.take_effects().iter().filter(|e| matches!(e, Effect::OpenWelcome)).count();
+            assert_eq!(opened, usize::from(opens), "首启 {first_run}，已授权 {granted}");
+        }
+    }
+
+    #[test]
+    fn capturing_without_permission_opens_the_window_with_the_allow_button() {
+        let mut r = Ruler::new(Saved::default(), None);
+        r.take_effects();
+        r.capture_needs_permission();
+        assert!(r.toast_text().is_some());
+        assert!(matches!(r.take_effects().as_slice(), [Effect::OpenWelcome]));
     }
 
     #[test]

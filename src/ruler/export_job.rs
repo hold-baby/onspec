@@ -249,11 +249,10 @@ impl Ruler {
         }
     }
 
-    /// 截图的前提：屏幕录制授权。没有时 toast 说明并返回 false。
+    /// 截图的前提：屏幕录制授权。没有时带用户去授权并返回 false。
     pub(super) fn export_allowed(&mut self) -> bool {
         if !mac::screen_capture_access(false) {
-            self.request_permission();
-            self.toast(crate::tr!("截图需要屏幕录制授权", "Capture needs Screen Recording permission"));
+            self.capture_needs_permission();
             return false;
         }
         true
