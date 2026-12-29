@@ -18,6 +18,8 @@ if [ -n "${CI:-}" ]; then
   rm "$RUNNER_TEMP/release.p12"
   # 不加分区列表，codesign 会等一个没人能点的授权框
   security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$RELEASE_CERT_PASSWORD" "$SIGN_KEYCHAIN" >/dev/null 2>&1
+  # macOS 26 的 codesign 只在搜索列表里找证书，光给 --keychain 会报 no identity found
+  security list-keychains -d user -s "$SIGN_KEYCHAIN" "$HOME/Library/Keychains/login.keychain-db"
   unset RELEASE_CERT_P12 RELEASE_CERT_PASSWORD
 else
   SIGN_KEYCHAIN="$HOME/Library/Keychains/onspec-release.keychain-db"
