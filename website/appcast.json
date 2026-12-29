@@ -6,7 +6,7 @@
     "intel": "f7c003127acb5b25ebb91f03129a74d46afc8f352d9fa6cdd2cd73b1a31cf679"
   },
   "notes": {
-    "zh": "以后更新不用再重新允许屏幕录制；这次还要最后允许一次。",
-    "en": "Later updates keep Screen Recording allowed. This one asks one last time."
+    "zh": "设置窗和欢迎窗可以全程用键盘操作；修复「开始使用」按钮被切掉。",
+    "en": "Use Settings and the welcome window by keyboard. Fixes a cut-off Get Started button."
   }
 }
