@@ -11,8 +11,10 @@ use nsh_core::element::{SignalEquals, signal_with, stored};
 use nsh_core::prelude::*;
 
 use crate::bridge::{self, Feed, UiEvents};
+use crate::model::shortcuts;
 use crate::model::toolbar_model::{BG, BTN, Face, GAP, GRIP, PAD, SEP, Tint, ToolbarModel, ToolbarSlot};
 use crate::scene::Color;
+use crate::ui::kit::{PRIMARY, checked, pressable};
 use crate::ui::motion::{self, Eased};
 use crate::ui::{icons, paint};
 use crate::ui_event::UiEvent;
@@ -137,6 +139,8 @@ fn cell(item: ReadSignal<Cell>, events: UiEvents) -> AnyElement {
                 _ => None,
             };
             let color = move || button().map(|b| tint(b.tint)).unwrap_or(ICON);
+            // 常亮时上面有字的用深一点的蓝，字才看得清
+            let lit = if matches!(b.face, Face::Text(_)) { rgb(PRIMARY) } else { rgba(ACTIVE) };
             let content = match b.face {
                 Face::Icon(first) => {
                     let name = computed(move || match button().map(|b| b.face) {
@@ -161,28 +165,40 @@ fn cell(item: ReadSignal<Cell>, events: UiEvents) -> AnyElement {
                 .text_color(move || paint::rgba(color()))
                 .into_element(),
             };
+            let name = move || SharedString::from(button().map(|b| b.name).unwrap_or_default());
+            let hint = move || SharedString::from(button().map(|b| shortcuts::fill(&b.hint)).unwrap_or_default());
+            let state = move || {
+                let pressed = button().and_then(|b| b.pressed);
+                AccessibilityState { pressed: pressed.map(checked), ..Default::default() }
+            };
             let (press, secondary, enter, leave) = (events.clone(), events.clone(), events.clone(), events);
             // 悬停底色自己管：NSH 的 hover 样式会盖掉常亮的蓝底，常亮的按钮悬停时不变
             let hovered = signal(false);
-            view()
+            let cell = view()
                 .w(px(BTN))
                 .h(px(BTN))
                 .flex_shrink_0()
                 .items_center()
                 .justify_center()
                 .rounded(px(6.0))
+                // 常亮的蓝底按下时也要看得出，所以变淡，不换底色
+                .active(|s| s.opacity(0.7))
                 .bg(move || match (button().is_some_and(|b| b.active), hovered.get()) {
-                    (true, _) => rgba(ACTIVE),
+                    (true, _) => lit,
                     (false, true) => rgba(HOVER),
                     (false, false) => rgba(0),
                 })
-                .eased()
-                .child(content)
-                .on_press_down(move |_: &PressEvent| {
-                    if let Some(b) = button() {
-                        press.send(UiEvent::Toolbar(b.action));
-                    }
-                })
+                .eased_all()
+                .child(content);
+            let press = move |_: &PressEvent| {
+                if let Some(b) = button() {
+                    press.send(UiEvent::Toolbar(b.action));
+                }
+            };
+            pressable(cell, String::new(), press)
+                .label(name)
+                .hint(hint)
+                .accessibility_state(state)
                 .on_context_menu(move |_: &ContextMenuEvent| {
                     if let Some(action) = button().and_then(|b| b.secondary) {
                         secondary.send(UiEvent::Toolbar(action));
@@ -224,6 +240,8 @@ pub fn ToolbarRoot(props: ToolbarProps) -> impl IntoElement {
     let dragging = signal(false);
     let (drop, row) = (events.clone(), events);
     view()
+        .role(AccessibilityRole::Toolbar)
+        .label("Onspec")
         .size_full()
         .items_center()
         .gap(px(GAP))

@@ -47,6 +47,10 @@ pub struct ToolbarButton {
     pub tint: Tint,
     /// 蓝底常亮：当前工具、开着的开关。
     pub active: bool,
+    /// 读屏念的名字。
+    pub name: String,
+    /// 开着还是关着，给读屏用；不是开关的（撤销、清空、设置…）为 None。
+    pub pressed: Option<bool>,
     /// 悬停时的说明（快捷键文字还没换成当前绑定，画之前过 `shortcuts::fill`）。
     pub hint: String,
     /// 左键的操作。
@@ -155,11 +159,13 @@ fn model_slot(slot: Slot, r: &Ruler) -> ToolbarSlot {
         face: Face::Icon(icon),
         tint: Tint::Normal,
         active,
+        name: String::new(),
+        pressed: None,
         hint: hint.to_owned(),
         action,
         secondary: None,
     };
-    ToolbarSlot::Button(match slot {
+    let button = match slot {
         Slot::Grip => {
             return ToolbarSlot::Grip { hint: crate::tr!("拖动移动工具栏", "Drag to move the toolbar") };
         }
@@ -186,6 +192,8 @@ fn model_slot(slot: Slot, r: &Ruler) -> ToolbarSlot {
             tint: Tint::Normal,
             // 缩放开着时按钮常亮，免得忘了标签是换算过的
             active: !s.length_scale.is_identity(),
+            name: String::new(),
+            pressed: None,
             hint: crate::trf!(
                 "单位 pt / px / mm  ⌃⌥U · 右键切换长度缩放（现在：{}）⌃⌥⇧U",
                 "Units pt / px / mm  ⌃⌥U · Right-click for length scale (now: {}) ⌃⌥⇧U",
@@ -323,7 +331,36 @@ fn model_slot(slot: Slot, r: &Ruler) -> ToolbarSlot {
             };
             ToolbarButton { tint: Tint::Warn, ..mk("triangle-alert", &hint, ToolbarAction::OpenSettings, false) }
         }
-    })
+    };
+    let (name, pressed) = spoken(slot, r);
+    ToolbarSlot::Button(ToolbarButton { name, pressed, ..button })
+}
+
+/// 读屏念的名字，和开关的状态（不是开关的为 None）。
+fn spoken(slot: Slot, r: &Ruler) -> (String, Option<bool>) {
+    let s = &r.settings;
+    let (name, pressed) = match slot {
+        // 不是按钮
+        Slot::Grip | Slot::Sep => ("", None),
+        Slot::Tool(tool) => (tool.label(), Some(r.visible && r.tool == tool)),
+        Slot::Unit => return (crate::trf!("单位：{}", "Units: {}", r.unit().label()), None),
+        Slot::Snap => (crate::tr!("吸附到边缘", "Snap to edges"), Some(s.snap)),
+        Slot::Loupe => (crate::tr!("放大镜", "Magnifier"), Some(s.loupe_on())),
+        Slot::Lock => (crate::tr!("锁定参考线", "Lock guides"), Some(s.guides_locked)),
+        Slot::Eye => (crate::tr!("显示全部标注", "Show all markings"), Some(r.visible)),
+        Slot::Undo => (crate::tr!("撤销", "Undo"), None),
+        Slot::Clear => (crate::tr!("清空线、框和标注", "Clear guides, boxes and annotations"), None),
+        Slot::Design => (crate::tr!("设计稿", "Design overlay"), Some(r.current_design().is_some())),
+        Slot::Grid => return (s.grid.label().to_string(), Some(s.grid.is_on())),
+        Slot::Export => (crate::tr!("截图", "Capture"), None),
+        Slot::Prefs => (crate::tr!("设置", "Settings"), None),
+        Slot::Orient => (crate::tr!("横放 / 竖放", "Horizontal / vertical"), None),
+        Slot::Collapse => (crate::tr!("收起工具栏", "Collapse toolbar"), None),
+        Slot::Expand => (crate::tr!("展开工具栏", "Expand toolbar"), None),
+        Slot::Hide => (crate::tr!("隐藏工具栏", "Hide toolbar"), None),
+        Slot::Warning => (crate::tr!("屏幕录制不可用", "Screen Recording unavailable"), None),
+    };
+    (name.to_owned(), pressed)
 }
 
 /// 贴着工具栏画在覆盖层上的东西：按钮说明（悬停时）或 toast。画在工具栏所在的屏上；
@@ -410,6 +447,31 @@ mod tests {
             .into_iter()
             .any(|b| b.active && matches!(b.action, ToolbarAction::Run(Command::SelectTool(_))));
         assert!(!tools_lit);
+    }
+
+    #[test]
+    fn every_button_has_a_name_and_switches_say_whether_they_are_on() {
+        let mut r = Ruler::new(Saved::default(), None);
+        r.capture = CaptureState::Unavailable(crate::msg!("没有授权", "Not allowed"));
+        r.settings.snap = false;
+        for collapsed in [false, true] {
+            r.settings.toolbar_collapsed = collapsed;
+            let model = toolbar_model(&r);
+            for b in buttons(&model) {
+                assert!(!b.name.is_empty(), "{:?} 没有名字", b.action);
+            }
+        }
+        r.settings.toolbar_collapsed = false;
+        let snap = |r: &Ruler| {
+            let model = toolbar_model(r);
+            buttons(&model).into_iter().find(|b| b.action == ToolbarAction::ToggleSnap).and_then(|b| b.pressed)
+        };
+        assert_eq!(snap(&r), Some(false));
+        r.settings.snap = true;
+        assert_eq!(snap(&r), Some(true));
+        let undo = toolbar_model(&r);
+        let undo = buttons(&undo).into_iter().find(|b| b.action == ToolbarAction::Run(Command::Undo));
+        assert_eq!(undo.map(|b| b.pressed), Some(None), "撤销不是开关");
     }
 
     #[test]

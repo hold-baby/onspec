@@ -4,18 +4,19 @@
 
 use std::rc::Rc;
 
-use nsh_core::element::{SignalEquals, element_ref, signal_with};
+use nsh_core::element::{SignalEquals, signal_with};
 use nsh_core::prelude::*;
 
 use crate::bridge::{self, Feed, WelcomeFrame};
 use crate::model::welcome_model::{Permission, WelcomeAction, WelcomeButton, WelcomeModel};
 use crate::tr;
-use crate::ui::kit::{ACTIVE, BG, DIM, FILL, LINE, OK, PANEL, TEXT, WARN, column, label, row, small};
+use crate::ui::kit::{
+    ACTIVE, BG, DIM, FILL, LINE, LINK_HOVER, OK, ON_PRIMARY, PANEL, PRIMARY, PRIMARY_HOVER, PRIMARY_PRESSED, TEXT,
+    WARN, column, label, pressable, row, small,
+};
 use crate::ui::motion::{self, Eased};
 use crate::windows::WindowEvent;
 
-const ACTIVE_HOVER: u32 = 0x3395FF;
-const ACTIVE_PRESSED: u32 = 0x0870DB;
 const FILL_HOVER: u32 = 0xFFFFFF24;
 const FILL_PRESSED: u32 = 0xFFFFFF33;
 
@@ -44,14 +45,10 @@ pub fn WelcomeRoot(props: WelcomeProps) -> impl IntoElement {
         }
     });
     let act: Act = Rc::new(move |action| events.window(WindowEvent::Welcome(action)));
-    // 拿着键盘焦点才收得到 ⌘W
-    let root = element_ref();
-    spawn(async move { root.focus() });
 
+    // 里面的按钮拿着焦点、或者谁都没拿时，按键都会送到这里
     let key_act = act.clone();
     view()
-        .element_ref(&root)
-        .focusable(true)
         .size_full()
         .flex_col()
         .gap(px(14.0))
@@ -100,14 +97,17 @@ fn body(model: &WelcomeModel, act: &Act) -> Vec<AnyElement> {
     }
     let link_act = act.clone();
     let link = view()
-        .cursor(Cursor::Pointer)
-        .hover(|s| s.opacity(0.75))
+        .rounded(px(4.0))
+        .text_color(rgb(ACTIVE))
+        .hover(|s| s.text_color(rgb(LINK_HOVER)))
         .active(|s| s.opacity(0.5))
         .eased_all()
-        .child(label(tr!("全部快捷键 ›", "All shortcuts ›"), 12.0, ACTIVE))
-        .on_press_down(move |_: &PressEvent| link_act(WelcomeAction::ShowAllShortcuts));
+        .child(small(tr!("全部快捷键 ›", "All shortcuts ›")));
+    let link =
+        pressable(link, tr!("全部快捷键", "All shortcuts"), move |_| link_act(WelcomeAction::ShowAllShortcuts));
     vec![
         text(tr!("欢迎使用 Onspec", "Welcome to Onspec"))
+            .role(AccessibilityRole::Header)
             .text_size(px(20.0))
             .font_weight(FontWeight::SEMIBOLD)
             .into_element(),
@@ -196,10 +196,11 @@ fn button(b: WelcomeButton, act: &Act) -> View {
     let act = act.clone();
     let action = b.action;
     let face = row().px(px(14.0)).py(px(6.0)).rounded(px(6.0));
-    let face = if b.primary {
-        face.bg(rgb(ACTIVE)).hover(|s| s.bg(rgb(ACTIVE_HOVER))).active(|s| s.bg(rgb(ACTIVE_PRESSED)))
+    let (face, ink) = if b.primary {
+        let face = face.bg(rgb(PRIMARY)).hover(|s| s.bg(rgb(PRIMARY_HOVER))).active(|s| s.bg(rgb(PRIMARY_PRESSED)));
+        (face, ON_PRIMARY)
     } else {
-        face.bg(rgba(FILL)).hover(|s| s.bg(rgba(FILL_HOVER))).active(|s| s.bg(rgba(FILL_PRESSED)))
+        (face.bg(rgba(FILL)).hover(|s| s.bg(rgba(FILL_HOVER))).active(|s| s.bg(rgba(FILL_PRESSED))), TEXT)
     };
-    face.eased().child(label(b.label, 13.0, TEXT)).on_press_down(move |_: &PressEvent| act(action))
+    pressable(face.eased().child(label(b.label, 13.0, ink)), b.label, move |_| act(action))
 }
