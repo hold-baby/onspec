@@ -650,6 +650,8 @@ pub struct SettingsUi {
     pub recording: Option<&'static str>,
     /// 快捷键一节的提示（录到的键不能用、和别的动作撞了）。
     pub hotkey_message: Option<String>,
+    /// 点「全部恢复默认」之前的改键表：能撤销。之后又改了键就作废，撤销不能把新改的冲掉。
+    pub before_reset: Option<BTreeMap<String, String>>,
     /// 正在运行的窗口管理工具（Rectangle / Magnet）：窗口拿到焦点时查一次。
     pub window_manager: Option<&'static str>,
 }
@@ -663,6 +665,7 @@ impl SettingsUi {
             message: None,
             recording: None,
             hotkey_message: None,
+            before_reset: None,
             window_manager,
         }
     }
@@ -683,12 +686,21 @@ pub enum SettingsAction {
     Record(Recorded),
     /// 全局快捷键恢复默认。
     ResetHotkeys,
+    /// 撤销刚才的「全部恢复默认」。
+    UndoResetHotkeys,
     /// 打开系统设置的键盘面板（把 F1–F12 设成标准功能键）。
     OpenKeyboardSettings,
     /// 窗口拿到焦点（重查开机启动和窗口管理工具）或失去焦点（录到一半就取消，不能一直暂停着快捷键）。
     Focus(bool),
     /// ⌘W 关窗口。
     Close,
+}
+
+impl SettingsAction {
+    /// 会弹系统的框（选保存文件夹）：用方向键挪过一组选项时不能路过就弹。
+    pub fn opens_dialog(&self) -> bool {
+        matches!(self, Self::Edit(Key::ExportTarget, Edit::Pick(1)))
+    }
 }
 
 /// 操作之后要窗口层接着做的事。
@@ -763,6 +775,17 @@ pub fn record(id: &str, hotkeys: &BTreeMap<String, String>, pressed: Recorded) -
     Recording::Save(hotkeys)
 }
 
+/// 快捷键页右上角的按钮眼下是什么。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HotkeyReset {
+    /// 都是默认键，没有可恢复的。
+    Nothing,
+    /// 全部恢复默认。
+    Reset,
+    /// 刚恢复过：撤销。
+    Undo,
+}
+
 /// 设置窗口眼下要画的全部内容。
 #[derive(Clone, Debug, PartialEq)]
 pub struct SettingsModel {
@@ -781,6 +804,8 @@ pub struct SettingsModel {
     pub clash: Option<String>,
     /// 快捷键页：每个常驻动作一行。
     pub hotkeys: Vec<HotkeyRow>,
+    /// 快捷键页：右上角「全部恢复默认」眼下能做什么。
+    pub reset: HotkeyReset,
     /// 全部快捷键速查：每个分类的标题和条目（键已换成当前绑定）。
     pub reference: Vec<(&'static str, Vec<String>)>,
 }
@@ -915,6 +940,11 @@ pub fn settings_model_for(r: &Ruler, ui: &SettingsUi) -> SettingsModel {
         needs_fn: !ui.system.function_keys && bindings.uses_function_keys(),
         clash,
         hotkeys,
+        reset: match (&ui.before_reset, s.hotkeys.is_empty()) {
+            (Some(_), _) => HotkeyReset::Undo,
+            (None, false) => HotkeyReset::Reset,
+            (None, true) => HotkeyReset::Nothing,
+        },
         reference,
     }
 }

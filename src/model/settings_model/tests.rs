@@ -327,3 +327,46 @@ fn missing_permission_and_fn_keys_are_pointed_out() {
     let capture = fine.hotkeys.iter().find(|h| h.id == "capture").unwrap();
     assert_eq!((capture.key.as_str(), capture.also.as_deref()), ("F1", Some("⌃⌥S")));
 }
+
+#[test]
+fn restoring_default_shortcuts_can_be_undone_until_a_key_changes() {
+    let mut r = Ruler::new(Default::default(), None);
+    let mut ui = SettingsUi::new(Page::Shortcuts, OFF, None);
+    let button = |r: &Ruler, ui: &SettingsUi| settings_model_for(r, ui).reset;
+    assert_eq!(button(&r, &ui), HotkeyReset::Nothing, "没改过键：没什么可恢复的");
+    // 这时来的恢复（比如连点两下）不留一份空的「之前」
+    r.settings_action(&mut ui, SettingsAction::ResetHotkeys);
+    assert_eq!(button(&r, &ui), HotkeyReset::Nothing);
+
+    let changed = BTreeMap::from([("capture".to_owned(), "ctrl+alt+KeyX".to_owned())]);
+    r.settings.hotkeys = changed.clone();
+    assert_eq!(button(&r, &ui), HotkeyReset::Reset);
+    r.settings_action(&mut ui, SettingsAction::ResetHotkeys);
+    assert!(r.settings.hotkeys.is_empty());
+    assert_eq!(button(&r, &ui), HotkeyReset::Undo);
+    r.settings_action(&mut ui, SettingsAction::UndoResetHotkeys);
+    assert_eq!(r.settings.hotkeys, changed);
+    assert_eq!(button(&r, &ui), HotkeyReset::Reset);
+
+    // 恢复之后又录了新键：撤销会把新键冲掉，所以不再给撤销
+    r.settings_action(&mut ui, SettingsAction::ResetHotkeys);
+    r.settings_action(&mut ui, SettingsAction::ToggleRecording("capture"));
+    let combo = crate::model::shortcuts::Combo::decode("ctrl+alt+KeyY").unwrap();
+    r.settings_action(&mut ui, SettingsAction::Record(Recorded::Combo(combo)));
+    assert_eq!(r.settings.hotkeys["capture"], "ctrl+alt+KeyY");
+    assert_eq!(button(&r, &ui), HotkeyReset::Reset);
+}
+
+/// `opens_dialog` 按序号认选项：和真会弹框的那一个对得上。
+#[test]
+fn only_the_folder_choice_is_marked_as_opening_a_dialog() {
+    let s = Settings::default();
+    for item in ITEMS {
+        let Control::Choice(options) = &item.control else { continue };
+        for i in 0..options.len() {
+            let opens = apply(item.key, &s, &OFF, Edit::Pick(i)).1 == Some(Effect::PickExportFolder);
+            let marked = SettingsAction::Edit(item.key, Edit::Pick(i)).opens_dialog();
+            assert_eq!(marked, opens, "{:?} 第 {i} 项", item.key);
+        }
+    }
+}

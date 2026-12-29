@@ -275,21 +275,24 @@ pub fn weight_name(weight: usize) -> &'static str {
     }
 }
 
+/// 第 `i` 种颜色（`COLORS`）的名字。
+pub fn color_name(i: usize) -> &'static str {
+    let names = [
+        crate::tr!("红", "Red"),
+        crate::tr!("黄", "Yellow"),
+        crate::tr!("绿", "Green"),
+        crate::tr!("蓝", "Blue"),
+        crate::tr!("白", "White"),
+        crate::tr!("黑", "Black"),
+    ];
+    names.get(i).copied().unwrap_or_default()
+}
+
 /// 面板按钮的说明（截图工具条上同一批按钮也用）。
 pub fn panel_tip(item: PanelItem, capturing: bool) -> Option<String> {
     Some(match item {
         PanelItem::Kind(kind) => kind.label().into(),
-        PanelItem::Color(i) => {
-            let names = [
-                crate::tr!("红", "Red"),
-                crate::tr!("黄", "Yellow"),
-                crate::tr!("绿", "Green"),
-                crate::tr!("蓝", "Blue"),
-                crate::tr!("白", "White"),
-                crate::tr!("黑", "Black"),
-            ];
-            crate::trf!("颜色：{}", "Color: {}", names.get(i).copied().unwrap_or_default())
-        }
+        PanelItem::Color(i) => crate::trf!("颜色：{}", "Color: {}", color_name(i)),
         PanelItem::Weight(i) => {
             crate::trf!(
                 "粗细：{}（文字字号跟着变，滚轮也能调）",

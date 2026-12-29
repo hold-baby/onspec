@@ -6,8 +6,11 @@
 //! 动效（时长、曲线见 `ui::motion`）：每次内容变了整页都重做一遍，但元素按位置沿用原来的，所以样式照样能过渡。
 //! 开关、分段按钮、侧栏的选中块滑过去；翻页、换分类淡入；行增减时其余的行滑到新位置（`rearranged`）。
 //!
-//! 录快捷键：根视图拿着键盘焦点，按键（NSH 的物理键 `code` + 修饰键）经 `key_action` 换成 `Record`；
-//! 录键时所有键都由这个视图吃掉（`KeyCapture::All`），Tab、⌘Z 之类不会先被系统或菜单拿走。
+//! 录快捷键：不管焦点在哪个控件上、还是谁都没拿，按键都会送到根视图（NSH 的物理键 `code` + 修饰键），
+//! 经 `key_action` 换成 `Record`；录键时所有键都由它吃掉（`KeyCapture::All`），Tab、⌘Z 之类不会先被控件、
+//! 系统或菜单拿走。
+
+mod controls;
 
 use std::rc::Rc;
 
@@ -16,15 +19,18 @@ use nsh_core::prelude::*;
 
 use crate::bridge::{self, Feed, SettingsFrame};
 use crate::model::settings_model::{
-    Control, Edit, HotkeyRow, Item, Key, Page, Row, SettingsAction, SettingsModel, ShortcutsView, Value,
+    Control, Edit, HotkeyReset, HotkeyRow, Item, Page, Row, SettingsAction, SettingsModel, ShortcutsView, Value,
 };
 use crate::model::shortcuts::{self, Group};
 use crate::platform::mac::Mods;
 use crate::ui::icons;
-use crate::ui::kit::{LINE, WARN, column, emphasized, label, row};
+use crate::ui::kit::{
+    LINE, ON_PRIMARY, PRIMARY, PRIMARY_HOVER, PRIMARY_PRESSED, WARN, column, emphasized, label, pressable, row,
+};
 use crate::ui::motion::{self, Eased};
 use crate::ui::overlay::mods;
 use crate::windows::WindowEvent;
+use controls::{capsule, categories, on_tap, segments, stepper, swatches, tab, tab_list, toggle};
 
 // 设置窗的深色配色
 /// 窗口底色（右侧内容区）；窗口层也用它铺 NSWindow 的底，免得打开时先闪一下别的颜色。
@@ -140,10 +146,6 @@ pub fn SettingsRoot(props: SettingsProps) -> impl IntoElement {
         }
     });
 
-    // 拿着键盘焦点才收得到按键；点按钮不会把焦点拿走（NSH 的按钮不抢焦点）
-    let root = element_ref();
-    spawn(async move { root.focus() });
-
     let key_act = act.clone();
     let mut detail = column().flex_1().min_w(px(0.0)).h_full().bg(rgb(BG)).child(dynamic(move || {
         let (page, _) = nav_state.get();
@@ -156,8 +158,6 @@ pub fn SettingsRoot(props: SettingsProps) -> impl IntoElement {
         }
     }
     row()
-        .element_ref(&root)
-        .focusable(true)
         .size_full()
         .bg(rgb(BG))
         .text_color(rgb(TEXT))
@@ -165,6 +165,10 @@ pub fn SettingsRoot(props: SettingsProps) -> impl IntoElement {
         .line_height(LINE)
         .capture_keys(move || if recording.get() { KeyCapture::All } else { KeyCapture::None })
         .on_key_down(move |e: &KeyEvent| {
+            // 按住空格开始录键时，后面重复来的空格不是要录的键
+            if e.repeat {
+                return;
+            }
             if let Some(action) = key_action(recording.get_untracked(), &e.code, &e.key, mods(e.modifiers)) {
                 key_act(action);
             }
@@ -185,7 +189,7 @@ fn header(page: Page) -> AnyElement {
         .px(px(20.0))
         .items_center()
         .window_drag(true)
-        .child(label(page.title(), 15.0, TEXT).font_weight(FontWeight::BOLD))
+        .child(label(page.title(), 15.0, TEXT).font_weight(FontWeight::BOLD).role(AccessibilityRole::Header))
         .into_element()
 }
 
@@ -206,7 +210,7 @@ fn rearranged(old: &SettingsFrame, new: &SettingsFrame) -> bool {
 fn sidebar(current: Page, version: &str, act: &Act) -> AnyElement {
     // 浅底只有一块，换页时滑到选中的那一行；排在最前面，压在各行下面
     let selected = element_ref();
-    let mut list = column().gap(px(12.0)).child(
+    let mut list = column().gap(px(12.0)).rounded(px(8.0)).child(
         view()
             .absolute()
             .left(px(0.0))
@@ -225,6 +229,10 @@ fn sidebar(current: Page, version: &str, act: &Act) -> AnyElement {
         }
         list = list.child(items);
     }
+    let pages: Vec<Page> = GROUPS.iter().flat_map(|g| g.iter().map(|e| e.page)).collect();
+    let at = pages.iter().position(|p| *p == current).map(|i| (i, selected));
+    let pages = pages.into_iter().map(SettingsAction::ShowPage).collect();
+    let list = tab_list(list, crate::tr!("设置分类", "Settings pages"), pages, at, act);
     column()
         .flex_shrink_0()
         .w(px(SIDEBAR_W))
@@ -246,8 +254,8 @@ fn sidebar(current: Page, version: &str, act: &Act) -> AnyElement {
 fn sidebar_row(e: &'static Entry, selected: bool, act: &Act) -> View {
     let title = emphasized(e.page.title(), 13.0, selected, (TEXT, TEXT), FontWeight::SEMIBOLD);
     let line = row().h(px(32.0)).px(px(6.0)).gap(px(8.0)).items_center().rounded(px(8.0)).eased();
-    let line = if selected { line } else { line.hover(|s| s.bg(rgb(SIDEBAR_HOVER))) };
-    on_down(line.child(tile(e)).child(title), act, |_| SettingsAction::ShowPage(e.page))
+    let line = if selected { line } else { line.hover(|s| s.bg(rgb(SIDEBAR_HOVER))).active(|s| s.bg(rgb(SELECTED))) };
+    tab(line.child(tile(e)).child(title), e.page.title(), selected, SettingsAction::ShowPage(e.page), act)
 }
 
 /// 侧栏图标：渐变圆角方块里一个白色线条图标。
@@ -296,12 +304,6 @@ fn page_scroll(
         .into_element()
 }
 
-/// 点一下（按下时）就发 `action`。
-fn on_down(el: View, act: &Act, action: impl Fn(&PressEvent) -> SettingsAction + 'static) -> View {
-    let act = act.clone();
-    el.on_press_down(move |e: &PressEvent| act(action(e)))
-}
-
 /// 卡片：圆角深底，行与行之间一条左右各缩进 12pt 的细线。每行带一个名字：增减行时认得出哪一行是原来的。
 fn card(rows: impl IntoIterator<Item = (String, AnyElement)>) -> AnyElement {
     // 增减行时卡片的高度是滑过去的，淡入的行不能先露在卡片外面
@@ -322,7 +324,7 @@ fn section_header(title: &str, first: bool) -> View {
         .px(px(10.0))
         .pt(px(if first { 0.0 } else { 22.0 }))
         .pb(px(8.0))
-        .child(label(title, 13.0, TEXT).font_weight(FontWeight::SEMIBOLD))
+        .child(label(title, 13.0, TEXT).font_weight(FontWeight::SEMIBOLD).role(AccessibilityRole::Header))
 }
 
 /// 卡片下面的灰色小字说明。
@@ -395,23 +397,26 @@ fn sentence(text: &str) -> String {
 
 fn setting_row(item: &'static Item, row_state: &Row, act: &Act) -> AnyElement {
     let key = item.key;
-    let control = match (&item.control, row_state.value) {
-        (Control::Toggle, Value::Bool(on)) => toggle(key, on, row_state.enabled, act),
-        (Control::Choice(options), Value::Index(selected)) => {
-            let pick = |i| row_state.enabled.then_some(SettingsAction::Edit(key, Edit::Pick(i)));
-            segments(options.iter().enumerate().map(|(i, o)| (o.get(), i == selected, pick(i))), 22.0, act)
-                .into_element()
-        }
-        (Control::Stepper { unit, .. }, Value::Number(value)) => stepper(key, value, unit.get(), act),
-        (Control::Swatches(colors), Value::Index(selected)) => swatches(key, colors, selected, act),
-        (Control::Button, Value::Button(text)) => {
-            on_down(capsule(text), act, move |_| SettingsAction::Edit(key, Edit::Press)).into_element()
-        }
-        _ => view().into_element(),
-    };
     // 说明里提到的快捷键换成当前绑定
     let text = shortcuts::current().fill(item.label.get());
     let (name, hint) = split_label(&text);
+    let control = match (&item.control, row_state.value) {
+        (Control::Toggle, Value::Bool(on)) => toggle(key, name, on, row_state.enabled, act),
+        (Control::Choice(options), Value::Index(selected)) => {
+            let pick = |i| row_state.enabled.then_some(SettingsAction::Edit(key, Edit::Pick(i)));
+            segments(name, options.iter().enumerate().map(|(i, o)| (o.get(), i == selected, pick(i))), 22.0, act)
+                .into_element()
+        }
+        (Control::Stepper { unit, .. }, Value::Number(value)) => stepper(key, name, value, unit.get(), act),
+        (Control::Swatches(colors), Value::Index(selected)) => swatches(key, name, colors, selected, act),
+        // 好几行的按钮都叫「打开」：读屏要连这一行的名字一起念
+        (Control::Button, Value::Button(text)) => {
+            on_tap(capsule(text), format!("{text}, {name}"), act, move |_| SettingsAction::Edit(key, Edit::Press))
+                .disabled(!row_state.enabled)
+                .into_element()
+        }
+        _ => view().into_element(),
+    };
     let mut title = column().flex_1().min_w(px(150.0)).gap(px(1.0)).child(label(name, 13.0, TEXT));
     for sub in hint.map(sentence).into_iter().chain(row_state.note.clone()) {
         title = title.child(label(sub, 11.0, SECONDARY));
@@ -427,122 +432,6 @@ fn setting_row(item: &'static Item, row_state: &Row, act: &Act) -> AnyElement {
     line.opacity(if row_state.enabled { 1.0 } else { 0.5 }).eased_all().into_element()
 }
 
-fn toggle(key: Key, on: bool, enabled: bool, act: &Act) -> AnyElement {
-    const TRACK: f32 = 36.0;
-    const KNOB: f32 = 16.0;
-    const INSET: f32 = 2.0;
-    // 圆点用位移摆，不用靠左靠右对齐：对齐变了是重新排版，会一下跳过去
-    let knob = view()
-        .w(px(KNOB))
-        .h(px(KNOB))
-        .rounded_full()
-        .bg(rgb(0xFFFFFF))
-        .shadow_sm()
-        .translate_x(px(if on { TRACK - KNOB - 2.0 * INSET } else { 0.0 }))
-        .transition_transform()
-        .ease_spring(motion::glide());
-    let track = row()
-        .flex_shrink_0()
-        .w(px(TRACK))
-        .h(px(KNOB + 2.0 * INSET))
-        .p(px(INSET))
-        .rounded_full()
-        .bg(rgb(if on { ACCENT } else { TOGGLE_OFF }))
-        .eased()
-        .child(knob);
-    if enabled {
-        on_down(track, act, move |_| SettingsAction::Edit(key, Edit::Toggle)).into_element()
-    } else {
-        track.into_element()
-    }
-}
-
-/// 一排色点，选中的外面多一圈。
-fn swatches(key: Key, colors: &'static [u32], selected: usize, act: &Act) -> AnyElement {
-    let mut group = row().flex_shrink_0().items_center().gap(px(4.0));
-    for (i, color) in colors.iter().enumerate() {
-        let on = i == selected;
-        // 选中的圈从色点那么大撑开，取消时缩回去
-        let ring = view()
-            .absolute()
-            .top(px(0.0))
-            .left(px(0.0))
-            .size_full()
-            .rounded_full()
-            .border_2()
-            .border_color(rgb(ACCENT))
-            .opacity(if on { 1.0 } else { 0.0 })
-            .scale(if on { 1.0 } else { 0.7 })
-            .eased_all();
-        let dot =
-            view().w(px(16.0)).h(px(16.0)).rounded_full().bg(rgb(*color)).border_1().border_color(rgba(0xFFFFFF40));
-        let cell = row().w(px(24.0)).h(px(24.0)).items_center().justify_center().child(ring).child(dot);
-        group = group.child(on_down(cell, act, move |_| SettingsAction::Edit(key, Edit::Pick(i))));
-    }
-    group.into_element()
-}
-
-/// 数值框：− 值 单位 +，整块像一个输入框。
-fn stepper(key: Key, value: f32, unit: &str, act: &Act) -> AnyElement {
-    let button = |sign: i32, glyph: &'static str| {
-        let b = row()
-            .w(px(26.0))
-            .h_full()
-            .items_center()
-            .justify_center()
-            .text_color(rgb(SECONDARY))
-            .hover(|s| s.bg(rgb(BUTTON_HOVER)).text_color(rgb(TEXT)))
-            .active(|s| s.bg(rgb(BUTTON_PRESSED)).text_color(rgb(TEXT)))
-            .eased()
-            .child(text(glyph).text_size(px(14.0)));
-        on_down(b, act, move |e| {
-            SettingsAction::Edit(key, Edit::Step(if e.modifiers.shift { sign * 10 } else { sign }))
-        })
-    };
-    let divider = || view().w(px(1.0)).h_full().bg(rgb(FIELD_BORDER));
-    row()
-        .flex_shrink_0()
-        .h(px(26.0))
-        .items_center()
-        .rounded(px(7.0))
-        .overflow_hidden()
-        .bg(rgb(FIELD))
-        .border_1()
-        .border_color(rgb(FIELD_BORDER))
-        .child(button(-1, "−"))
-        .child(divider())
-        .child(
-            row()
-                .min_w(px(72.0))
-                .px(px(8.0))
-                .justify_center()
-                .child(label(format!("{} {unit}", trim(value)), 12.0, TEXT).tabular_nums()),
-        )
-        .child(divider())
-        .child(button(1, "+"))
-        .into_element()
-}
-
-/// 整数不带小数点：8 而不是 8.0。
-fn trim(value: f32) -> String {
-    if value.fract() == 0.0 { format!("{value:.0}") } else { format!("{value:.1}") }
-}
-
-/// 胶囊按钮（「恢复默认」「打开」）。
-fn capsule(content: &str) -> View {
-    row()
-        .flex_shrink_0()
-        .h(px(24.0))
-        .px(px(12.0))
-        .items_center()
-        .rounded_full()
-        .bg(rgb(BUTTON))
-        .hover(|s| s.bg(rgb(BUTTON_HOVER)))
-        .active(|s| s.bg(rgb(BUTTON_PRESSED)))
-        .eased()
-        .child(label(content, 12.0, TEXT))
-}
-
 /// 快捷键页：顶上切「改全局键 / 全部快捷键」，下面一排分类，一次只列选中的那一类。
 fn shortcuts_page(model: &SettingsModel, sorted: &Motion, act: &Act) -> Vec<AnyElement> {
     let view = model.shortcuts;
@@ -550,6 +439,7 @@ fn shortcuts_page(model: &SettingsModel, sorted: &Motion, act: &Act) -> Vec<AnyE
         (text, view.reference == reference, Some(SettingsAction::ShowShortcuts(ShortcutsView { reference, ..view })))
     };
     let modes = segments(
+        crate::tr!("看哪些快捷键", "Shortcuts to show"),
         [
             mode(crate::tr!("全局快捷键", "Global Shortcuts"), false),
             mode(crate::tr!("全部快捷键", "All Shortcuts"), true),
@@ -558,68 +448,26 @@ fn shortcuts_page(model: &SettingsModel, sorted: &Motion, act: &Act) -> Vec<AnyE
         act,
     );
     let mut top = row().items_center().justify_between().pb(px(12.0)).child(modes);
-    if !view.reference {
-        let reset = capsule(crate::tr!("全部恢复默认", "Restore All Defaults"));
-        top = top.child(on_down(reset, act, |_| SettingsAction::ResetHotkeys));
+    if !view.reference
+        && let Some((text, action)) = match model.reset {
+            // 没改过，没什么可恢复的
+            HotkeyReset::Nothing => None,
+            HotkeyReset::Reset => {
+                Some((crate::tr!("全部恢复默认", "Restore All Defaults"), SettingsAction::ResetHotkeys))
+            }
+            HotkeyReset::Undo => Some((crate::tr!("撤销恢复", "Undo Restore"), SettingsAction::UndoResetHotkeys)),
+        }
+    {
+        // 恢复之后同一个位置就成了「撤销」：双击的第二下不能把刚做的又撤掉
+        let act = act.clone();
+        top = top.child(pressable(capsule(text), text, move |e| {
+            if e.clicks <= 1 {
+                act(action.clone());
+            }
+        }));
     }
     let body = if view.reference { reference_section(model, sorted, act) } else { hotkeys_section(model, sorted, act) };
     vec![column().child(top).child(body).into_element()]
-}
-
-/// 分段按钮：每段是文字、是否选中、点了发什么（None：眼下不能改）；`h` 是每段的高度。选中的那段下面垫一块浅色，换一段时滑过去。
-///
-/// 只能排成一行：垫的那块只跟着选中的那段左右走（见 `View::follow`），换了行它就对不上了。
-/// 选项多的放到标签下面占一整行（见 `setting_row`），那里 516pt 宽，现有的选项中英文都放得下。
-fn segments(items: impl IntoIterator<Item = (&'static str, bool, Option<SettingsAction>)>, h: f32, act: &Act) -> View {
-    const PAD: f32 = 2.0;
-    let mut selected = None;
-    let mut cells = Vec::new();
-    for (text, on, action) in items {
-        let title = emphasized(text, 12.0, on, (TEXT, SEGMENT_TEXT), FontWeight::MEDIUM);
-        let cell = row().h(px(h)).px(px(h - 12.0)).items_center().rounded(px(6.0)).eased().child(title);
-        let cell = if on {
-            let at = element_ref();
-            selected = Some(at);
-            cell.element_ref(&at)
-        } else if action.is_some() {
-            cell.hover(|s| s.bg(rgb(SEGMENT_HOVER)))
-        } else {
-            cell
-        };
-        cells.push(match action {
-            Some(action) => on_down(cell, act, move |_| action.clone()),
-            None => cell,
-        });
-    }
-    let thumb = view()
-        .absolute()
-        .top(px(PAD))
-        .bottom(px(PAD))
-        .rounded(px(6.0))
-        .bg(rgb(SEGMENT_ON))
-        .shadow_sm()
-        .follow(selected)
-        .follow_transition(Some(motion::slide()));
-    // 存档里是手写的值时没有哪段是选中的
-    let thumb = if selected.is_some() { thumb } else { thumb.hidden() };
-    row().flex_shrink_0().p(px(PAD)).gap(px(PAD)).rounded(px(8.0)).bg(rgb(SEGMENT_TRACK)).child(thumb).children(cells)
-}
-
-/// 一排分类，放不下就换行；选中的实心。
-fn categories(items: impl IntoIterator<Item = (&'static str, bool, SettingsAction)>, act: &Act) -> View {
-    let mut line = row().flex_wrap().gap(px(6.0)).pb(px(12.0));
-    for (text, on, action) in items {
-        let title = emphasized(text, 12.0, on, (0xFFFFFF, TEXT), FontWeight::MEDIUM);
-        let item = row().flex_shrink_0().h(px(24.0)).px(px(10.0)).items_center().rounded_full().eased();
-        // 会换行，选中的底色没法滑过去，就地渐变
-        let item = if on {
-            item.bg(rgb(ACCENT))
-        } else {
-            item.bg(rgb(BUTTON)).hover(|s| s.bg(rgb(BUTTON_HOVER))).active(|s| s.bg(rgb(BUTTON_PRESSED)))
-        };
-        line = line.child(on_down(item.child(title), act, move |_| action.clone()));
-    }
-    line
 }
 
 /// F 键要按着 fn 才有效时，在最上面说一声，并给出系统设置的入口。
@@ -637,15 +485,9 @@ fn fn_notice(act: &Act) -> AnyElement {
             11.0,
             SECONDARY,
         ));
-    let open = capsule(crate::tr!("键盘设置…", "Keyboard Settings…"));
-    let line =
-        row()
-            .items_center()
-            .gap(px(16.0))
-            .px(px(12.0))
-            .py(px(10.0))
-            .child(text)
-            .child(on_down(open, act, |_| SettingsAction::OpenKeyboardSettings));
+    let title = crate::tr!("键盘设置…", "Keyboard Settings…");
+    let open = on_tap(capsule(title), title, act, |_| SettingsAction::OpenKeyboardSettings);
+    let line = row().items_center().gap(px(16.0)).px(px(12.0)).py(px(10.0)).child(text).child(open);
     column().pb(px(16.0)).child(card([("fn".to_owned(), line.into_element())])).into_element()
 }
 
@@ -690,7 +532,11 @@ fn hotkey_row(line: &HotkeyRow, act: &Act) -> AnyElement {
         row().flex_shrink_0().min_w(px(96.0)).h(px(24.0)).px(px(10.0)).items_center().justify_center().rounded(px(6.0));
     let key = key.eased();
     let key = if line.recording {
-        key.bg(rgb(ACCENT)).child(label(line.key.clone(), 12.0, 0xFFFFFF))
+        key.bg(rgb(PRIMARY)).hover(|s| s.bg(rgb(PRIMARY_HOVER))).active(|s| s.bg(rgb(PRIMARY_PRESSED))).child(label(
+            line.key.clone(),
+            12.0,
+            ON_PRIMARY,
+        ))
     } else {
         key.bg(rgb(BUTTON)).hover(|s| s.bg(rgb(BUTTON_HOVER))).active(|s| s.bg(rgb(BUTTON_PRESSED))).child(label(
             line.key.clone(),
@@ -709,7 +555,14 @@ fn hotkey_row(line: &HotkeyRow, act: &Act) -> AnyElement {
     if let Some(also) = &line.also {
         out = out.child(label(crate::trf!("或 {also}", "or {also}"), 11.0, SECONDARY));
     }
-    out.child(on_down(key, act, move |_| SettingsAction::ToggleRecording(id))).into_element()
+    let name = format!("{}: {}", line.label, line.key);
+    // 录键时焦点要在这个键帽上：留在别的分组上的话，方向键会先被那一组拿去（读屏按按钮不会带走焦点）
+    let cap = element_ref();
+    let key = on_tap(key.element_ref(&cap), name, act, move |_| {
+        cap.focus();
+        SettingsAction::ToggleRecording(id)
+    });
+    out.child(key).into_element()
 }
 
 /// 全部快捷键速查（只读）：选中的那一类，条目一行一个，键按当前绑定显示。
