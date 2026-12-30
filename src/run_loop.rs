@@ -93,6 +93,7 @@ pub fn start(mtm: MainThreadMarker) {
     windows.open_overlays(mtm, &mut ruler, &mut bridge, on_beat);
     // 说在光标所在的屏上：要等上面把各块屏建好
     ruler.greet_after_update(std::env::args().skip(1));
+    crate::platform::update_install::clear_abandoned();
     let mut shell = Shell { mtm, ruler, bridge, windows, known: mac::display_layout(), since_check: Duration::ZERO };
     shell.publish();
     let effects = shell.ruler.take_effects();
