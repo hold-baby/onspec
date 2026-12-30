@@ -2,6 +2,7 @@
 //! 主线程等用户手上没事了再换上（`Staged::swap`），退出后重新打开（`mac::relaunch_after_exit`）。
 //! 做法和 website/install.sh 一样：先放到同一个文件夹，最后只是两次改名，中途失败不会留下半个应用。
 
+use std::os::unix::fs::MetadataExt as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::mpsc;
@@ -17,6 +18,16 @@ const RELEASES: &str = "https://github.com/hold-baby/onspec/releases/download";
 const STAGE_PREFIX: &str = ".onspec-update.";
 /// 下载时多久看一次下了多少。
 const REPORT_EVERY: Duration = Duration::from_millis(100);
+/// 启动后多久清理上次没做完的更新：刚退出就又打开时，`UNPACK` 可能还在收尾，等它做完。
+const CLEAR_AFTER: Duration = Duration::from_secs(10);
+
+/// 挂上安装包 `$0`（挂载点 `$1`），把应用复制到 `$2`，再推出。三步放在一个子进程里：
+/// 做到一半应用退出了（用户退出、崩溃、强制退出），它也会做完，不把安装包留在挂载状态。
+const UNPACK: &str = r#"/usr/bin/hdiutil attach -nobrowse -readonly -noautoopen -quiet -mountpoint "$1" "$0" ||
+  { echo "hdiutil attach: $?" >&2; exit 1; }
+/usr/bin/ditto "$1/Onspec.app" "$2"; copied=$?
+/usr/bin/hdiutil detach -quiet -force "$1" || { echo "hdiutil detach: $?" >&2; exit 1; }
+exit $copied"#;
 
 /// 准备更新走到哪一步。
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -91,6 +102,46 @@ pub fn start(cast: Appcast) -> mpsc::Receiver<Event> {
     rx
 }
 
+/// 上次更新没做完应用就没了（退出、崩溃、断电）：推出还挂着的安装包，删掉留在应用旁边的临时文件夹。启动时调一次，在后台做。
+pub fn clear_abandoned() {
+    let bundle = objc2_foundation::NSBundle::mainBundle().bundlePath().to_string();
+    let Some(parent) = Path::new(&bundle).parent().map(Path::to_owned) else { return };
+    std::thread::spawn(move || {
+        std::thread::sleep(CLEAR_AFTER);
+        for dir in abandoned(&parent, running) {
+            match clear(&dir) {
+                Ok(()) => log::info!("清掉了上次没做完的更新 {}", dir.display()),
+                Err(err) => log::warn!("上次没做完的更新清不掉（{}）：{err:#}", dir.display()),
+            }
+        }
+    });
+}
+
+/// `parent` 里没人用了的临时文件夹：名字里那个进程已经不在。
+fn abandoned(parent: &Path, running: impl Fn(i32) -> bool) -> Vec<PathBuf> {
+    let Ok(entries) = std::fs::read_dir(parent) else { return Vec::new() };
+    let gone = |e: &std::fs::DirEntry| {
+        let name = e.file_name();
+        let pid = name.to_str().and_then(|n| n.strip_prefix(STAGE_PREFIX)).and_then(|pid| pid.parse().ok());
+        // file_type 不跟着符号链接走
+        pid.is_some_and(|pid| !running(pid)) && e.file_type().is_ok_and(|t| t.is_dir())
+    };
+    entries.flatten().filter(gone).map(|e| e.path()).collect()
+}
+
+fn running(pid: i32) -> bool {
+    objc2_app_kit::NSRunningApplication::runningApplicationWithProcessIdentifier(pid).is_some()
+}
+
+fn clear(dir: &Path) -> Result<()> {
+    let mount = dir.join("dmg");
+    // 挂着东西的文件夹和外面不在同一个设备上
+    if std::fs::metadata(&mount).is_ok_and(|m| std::fs::metadata(dir).is_ok_and(|d| d.dev() != m.dev())) {
+        run(Command::new("/usr/bin/hdiutil").args(["detach", "-quiet", "-force"]).arg(&mount))?;
+    }
+    Ok(std::fs::remove_dir_all(dir)?)
+}
+
 /// 这台 Mac 的芯片，写法同 Release 附件名。问系统，不看自己编的是哪种：Intel 版可能跑在 Rosetta 里。
 fn chip() -> &'static str {
     let arm = run(Command::new("/usr/sbin/sysctl").args(["-n", "hw.optional.arm64"]));
@@ -135,16 +186,9 @@ fn prepare(cast: &Appcast, dest: &Path, feed: &str, report: &dyn Fn(Step)) -> Re
 
     let mount = staged.dir.join("dmg");
     std::fs::create_dir(&mount)?;
-    run(Command::new("/usr/bin/hdiutil")
-        .args(["attach", "-nobrowse", "-readonly", "-noautoopen", "-quiet", "-mountpoint"])
-        .arg(&mount)
-        .arg(&dmg))?;
-    let copied = run(Command::new("/usr/bin/ditto").arg(mount.join("Onspec.app")).arg(staged.new_app()));
-    let detached = run(Command::new("/usr/bin/hdiutil").args(["detach", "-quiet", "-force"]).arg(&mount));
-    copied?;
-    detached?;
-
     let app = staged.new_app();
+    run(Command::new("/bin/sh").args(["-c", UNPACK]).arg(&dmg).arg(&mount).arg(&app))?;
+
     run(Command::new("/usr/bin/codesign").args(["--verify", "--strict"]).arg(&app))?;
     let info = |key: &str| {
         run(Command::new("/usr/bin/plutil")
@@ -274,6 +318,26 @@ mod tests {
         assert_eq!(std::fs::read_to_string(root.join("Onspec.app/v")).unwrap(), "new");
         let left = staged.into_leftovers();
         assert_eq!(std::fs::read_to_string(left.join("old.app/v")).unwrap(), "old");
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn only_folders_of_processes_that_are_gone_are_cleared() {
+        let root = std::env::temp_dir().join(format!("onspec-abandoned-{}", std::process::id()));
+        for dir in ["11/dmg", "11/Onspec.app", "22", "x"] {
+            std::fs::create_dir_all(root.join(format!("{STAGE_PREFIX}{dir}"))).unwrap();
+        }
+        std::fs::create_dir_all(root.join("Onspec.app")).unwrap();
+        std::fs::write(root.join(format!("{STAGE_PREFIX}33")), "").unwrap();
+        std::os::unix::fs::symlink(root.join("Onspec.app"), root.join(format!("{STAGE_PREFIX}44"))).unwrap();
+        let left = root.join(format!("{STAGE_PREFIX}11"));
+        assert_eq!(
+            abandoned(&root, |pid| pid == 22),
+            std::slice::from_ref(&left),
+            "22 还在更新；其余的不是更新留下的文件夹"
+        );
+        clear(&left).unwrap();
+        assert!(!left.exists() && root.join("Onspec.app").exists());
         std::fs::remove_dir_all(root).unwrap();
     }
 
