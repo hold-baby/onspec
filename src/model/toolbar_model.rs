@@ -4,7 +4,7 @@
 use crate::model::geom::Rect;
 use crate::model::store::{LoupeMode, Settings};
 use crate::platform::hotkeys::Command;
-use crate::ruler::{CaptureState, Ruler, Screen, Tool, ToolbarAction};
+use crate::ruler::{CaptureState, Ruler, Screen, ToastPlace, Tool, ToolbarAction};
 use crate::scene::{Color, Label, Prim, Weight};
 
 /// 按钮边长（逻辑点）。
@@ -363,34 +363,77 @@ fn spoken(slot: Slot, r: &Ruler) -> (String, Option<bool>) {
     (name.to_owned(), pressed)
 }
 
-/// 贴着工具栏画在覆盖层上的东西：按钮说明（悬停时）或 toast。画在工具栏所在的屏上；
+/// 贴着工具栏画在覆盖层上的东西：按钮说明（悬停时）或刚才那下操作的结果。画在工具栏所在的屏上；
 /// 工具栏隐藏时画在光标所在屏的顶部居中（用快捷键的人唯一的反馈就是 toast）。
 pub fn chrome(r: &Ruler, index: usize, screen: &Screen) -> Option<Prim> {
     if index != r.chrome_screen() {
         return None;
     }
     // toast 优先：点了按钮之后要看到结果，而不是按钮说明
-    let hint = if r.toolbar.over { r.toolbar.hint.as_deref().map(crate::model::shortcuts::fill) } else { None };
-    let text = r.toast_text().map(str::to_owned).or(hint)?;
+    // 屏幕顶上正说着别的，说明可能正好压在一起：等它说完
+    let quiet = r.announcement().is_some_and(|(_, at)| at == index);
+    let hint =
+        if r.toolbar.over && !quiet { r.toolbar.hint.as_deref().map(crate::model::shortcuts::fill) } else { None };
+    let toast = r.shown_toast().filter(|t| t.place == ToastPlace::Toolbar);
+    let text = toast.map(|t| t.text.clone()).or(hint)?;
     let w = crate::model::labels::estimate_width(&text) + 8.0;
-    let toolbar = r
-        .toolbar_anchor()
-        .map(|f| ((f.x - screen.frame.x) as f32, (f.y - screen.frame.y) as f32, f.w as f32, f.h as f32));
-    let (x, y) = toast_origin(toolbar, r.settings.toolbar_vertical, screen.size(), screen.top_safe, (w, TOAST_H));
+    let (x, y) =
+        toast_origin(toolbar_on(r, screen), r.settings.toolbar_vertical, screen.size(), screen.top_safe, (w, TOAST_H));
     let Rect { x, y, .. } = r.clear_of_line(index, Rect::new(x, y, w, TOAST_H));
-    Some(Prim::Label(Label {
+    Some(notice_label(x, y, TOAST_H, (12.0, Weight::Normal), text))
+}
+
+/// 应用自己的事（有新版本、更新好了）：屏幕顶部居中，字比 `chrome` 的大一号；工具栏正好在那儿就让开。
+pub fn announcement(r: &Ruler, index: usize, screen: &Screen) -> Option<Prim> {
+    const H: f32 = 32.0;
+    const SIZE: f32 = 14.0;
+    let (toast, _) = r.announcement().filter(|(_, at)| *at == index)?;
+    let text = crate::platform::mac::text_width(&toast.text, SIZE)
+        .unwrap_or_else(|| crate::model::labels::estimate_width(&toast.text) * SIZE / 12.0);
+    let w = text + 2.0 * NOTICE_PAD;
+    let (x, y) = toast_origin(None, false, screen.size(), screen.top_safe, (w, H));
+    let toolbar = toolbar_on(r, screen).filter(|_| r.toolbar_screen() == Some(index));
+    let rect = clear_of_toolbar(Rect::new(x, y, w, H), toolbar, screen.size());
+    let Rect { x, y, .. } = r.clear_of_line(index, rect);
+    Some(notice_label(x, y, H, (SIZE, Weight::Medium), toast.text.clone()))
+}
+
+/// 屏幕上的工具栏，换成 `screen` 的屏内坐标。
+fn toolbar_on(r: &Ruler, screen: &Screen) -> Option<(f32, f32, f32, f32)> {
+    let f = r.toolbar_anchor()?;
+    Some(((f.x - screen.frame.x) as f32, (f.y - screen.frame.y) as f32, f.w as f32, f.h as f32))
+}
+
+/// 顶部居中的提示压住工具栏时：横条挪到下面，竖条挪到右边（放不下就左边）。
+fn clear_of_toolbar(at: Rect, toolbar: Option<(f32, f32, f32, f32)>, (sw, _): (f32, f32)) -> Rect {
+    let Some((x, y, w, h)) = toolbar else { return at };
+    if !at.overlaps(&Rect::new(x, y, w, h)) {
+        return at;
+    }
+    if h <= w {
+        return Rect { y: y + h + 8.0, ..at };
+    }
+    let right = x + w + 8.0;
+    Rect { x: if right + at.w <= sw { right } else { (x - 8.0 - at.w).max(0.0) }, ..at }
+}
+
+/// 提示的文字离底色左右边多远。
+const NOTICE_PAD: f32 = 10.0;
+
+fn notice_label(x: f32, y: f32, h: f32, (size, weight): (f32, Weight), text: String) -> Prim {
+    Prim::Label(Label {
         x,
         y,
-        h: TOAST_H,
+        h,
         min_w: 0.0,
-        pad_x: 10.0,
+        pad_x: NOTICE_PAD,
         radius: 6.0,
         bg: Color::rgba(BG),
         fg: Color::rgb(0xFFFFFF),
-        size: 12.0,
-        weight: Weight::Normal,
+        size,
+        weight,
         text,
-    }))
+    })
 }
 
 const TOAST_H: f32 = 26.0;
@@ -504,5 +547,41 @@ mod tests {
             toast_origin(Some((1470.0, 100.0, 40.0, 500.0)), true, screen, 38.0, (200.0, 26.0)),
             (1262.0, 100.0)
         );
+    }
+
+    #[test]
+    fn announcements_top_the_screen_and_step_aside_for_the_toolbar() {
+        let screen = (1512.0, 982.0);
+        let at = Rect::new(656.0, 46.0, 200.0, 32.0);
+        let place = |toolbar| {
+            let r = clear_of_toolbar(at, toolbar, screen);
+            (r.x, r.y)
+        };
+        assert_eq!(place(None), (656.0, 46.0));
+        assert_eq!(place(Some((100.0, 400.0, 600.0, 40.0))), (656.0, 46.0), "工具栏在别处");
+        assert_eq!(place(Some((456.0, 46.0, 600.0, 40.0))), (656.0, 94.0), "横条就在顶部居中：放到它下面，仍然居中");
+        assert_eq!(place(Some((700.0, 46.0, 40.0, 600.0))), (748.0, 46.0), "竖条：放到右边");
+    }
+
+    #[test]
+    fn results_of_actions_stay_by_the_toolbar_and_announcements_do_not() {
+        use crate::ruler::Toast;
+        let mut r = Ruler::new(Saved::default(), None);
+        let frame = crate::platform::mac::Rect { x: 0.0, y: 0.0, w: 1512.0, h: 982.0 };
+        let screen = Screen::for_test("screen-0", frame, 2.0);
+        r.screens.push(Screen::for_test("screen-0", frame, 2.0));
+        let until = std::time::Instant::now() + std::time::Duration::from_secs(3);
+        for (place, by_toolbar) in [(ToastPlace::Toolbar, true), (ToastPlace::Top { screen: 0 }, false)] {
+            r.toast = Some(Toast { text: "好了".into(), until, place });
+            assert_eq!(chrome(&r, r.chrome_screen(), &screen).is_some(), by_toolbar, "{place:?}");
+            assert_eq!(announcement(&r, 0, &screen).is_some(), !by_toolbar, "{place:?}");
+        }
+        r.toolbar.over = true;
+        r.toolbar.hint = Some("撤销".into());
+        assert!(chrome(&r, 0, &screen).is_none(), "顶上说着时不出按钮说明，免得压在一起");
+        r.toast = Some(Toast { text: "好了".into(), until, place: ToastPlace::Top { screen: 5 } });
+        assert!(announcement(&r, 0, &screen).is_some(), "那块屏拔掉了，改到第一块");
+        r.toast = None;
+        assert!(chrome(&r, 0, &screen).is_some());
     }
 }

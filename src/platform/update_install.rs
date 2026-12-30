@@ -5,6 +5,7 @@
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::mpsc;
+use std::time::{Duration, Instant};
 
 use anyhow::{Context as _, Result, bail};
 
@@ -14,6 +15,23 @@ const BUNDLE_ID: &str = "io.github.hold-baby.onspec";
 const RELEASES: &str = "https://github.com/hold-baby/onspec/releases/download";
 /// 临时文件夹的名字：`.onspec-update.<进程号>`，和应用在同一个文件夹里。
 const STAGE_PREFIX: &str = ".onspec-update.";
+/// 下载时多久看一次下了多少。
+const REPORT_EVERY: Duration = Duration::from_millis(100);
+
+/// 准备更新走到哪一步。
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Step {
+    /// 下了多少字节；`total` 要等服务器答复了才知道。
+    Downloading { done: u64, total: Option<u64> },
+    /// 下完了，在校验、解包。
+    Installing,
+}
+
+/// 后台线程报回来的。
+pub enum Event {
+    Step(Step),
+    Done(Result<Staged>),
+}
 
 /// 下载、校验好的新版，等着换上。没换成就丢掉时，临时文件夹一起删。
 #[derive(Debug)]
@@ -59,12 +77,16 @@ impl Drop for Staged {
     }
 }
 
-/// 后台准备更新。
-pub fn start(cast: Appcast) -> mpsc::Receiver<Result<Staged>> {
+/// 后台准备更新：先报几次 `Step`，最后一个是 `Done`。
+pub fn start(cast: Appcast) -> mpsc::Receiver<Event> {
     let (tx, rx) = mpsc::channel();
     let dest = objc2_foundation::NSBundle::mainBundle().bundlePath().to_string();
     std::thread::spawn(move || {
-        let _ = tx.send(prepare(&cast, Path::new(&dest), super::update::APPCAST_URL.unwrap_or_default()));
+        let feed = super::update::APPCAST_URL.unwrap_or_default();
+        let staged = prepare(&cast, Path::new(&dest), feed, &|step| {
+            let _ = tx.send(Event::Step(step));
+        });
+        let _ = tx.send(Event::Done(staged));
     });
     rx
 }
@@ -83,7 +105,7 @@ fn dmg_url(version: &str, chip: &str, feed: &str) -> String {
     }
 }
 
-fn prepare(cast: &Appcast, dest: &Path, feed: &str) -> Result<Staged> {
+fn prepare(cast: &Appcast, dest: &Path, feed: &str, report: &dyn Fn(Step)) -> Result<Staged> {
     let chip = chip();
     let expected = cast.sha256.get(chip).context("appcast 里没有安装包的校验值")?; // i18n: 不翻（只进日志）
     // 没装好的（直接在 DMG 里、或被系统挪到只读的临时位置运行）换不了
@@ -98,13 +120,13 @@ fn prepare(cast: &Appcast, dest: &Path, feed: &str) -> Result<Staged> {
     let url = dmg_url(&cast.version, chip, feed);
     log::info!("下载更新 {url}");
     let dmg = staged.dir.join("Onspec.dmg");
-    let proto = if local_http(&url) { "=http" } else { "=https" };
-    run(Command::new("/usr/bin/curl")
-        .args(["-q", "--silent", "--show-error", "--fail", "--location", "--proto", proto, "--proto-redir", proto])
-        .args(["--retry", "2", "--connect-timeout", "15", "--max-time", "600", "--max-filesize", "67108864", "-o"])
-        .arg(&dmg)
-        .arg(&url))
-    .context(crate::msg!("下载失败", "The download failed"))?;
+    let started = Instant::now();
+    download(&url, &dmg, &staged.dir.join("headers"), report)
+        .context(crate::msg!("下载失败", "The download failed"))?;
+    let size = std::fs::metadata(&dmg).map_or(0, |m| m.len());
+    log::info!("安装包下载完：{size} 字节，用时 {:.1?}", started.elapsed());
+    report(Step::Installing);
+    let started = Instant::now();
 
     let sum = run(Command::new("/usr/bin/shasum").args(["-a", "256"]).arg(&dmg))?;
     if !sum.split_whitespace().next().is_some_and(|s| s.eq_ignore_ascii_case(expected)) {
@@ -135,8 +157,58 @@ fn prepare(cast: &Appcast, dest: &Path, feed: &str) -> Result<Staged> {
         bail!("安装包里是 {id} {version}，不是 Onspec {}", cast.version); // i18n: 不翻（只进日志）
     }
     staged.loses_permission = !same_app_to_macos(dest, &app);
-    log::info!("更新 {version} 准备好了；屏幕录制授权{}", if staged.loses_permission { "要重新给" } else { "保留" });
+    log::info!(
+        "更新 {version} 准备好了（校验、解包用时 {:.1?}）；屏幕录制授权{}",
+        started.elapsed(),
+        if staged.loses_permission { "要重新给" } else { "保留" }
+    );
     Ok(staged)
+}
+
+/// 用 curl 把 `url` 下到 `to`，边下边报下了多少。总大小从 `headers`（curl 存的响应头）里看。
+fn download(url: &str, to: &Path, headers: &Path, report: &dyn Fn(Step)) -> Result<()> {
+    let proto = if local_http(url) { "=http" } else { "=https" };
+    let mut child = Command::new("/usr/bin/curl")
+        .args(["-q", "--silent", "--show-error", "--fail", "--location", "--proto", proto, "--proto-redir", proto])
+        .args(["--retry", "2", "--connect-timeout", "15", "--max-time", "600", "--max-filesize", "67108864"])
+        .arg("--dump-header")
+        .arg(headers)
+        .arg("-o")
+        .arg(to)
+        .arg(url)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .spawn()
+        .context("curl")?;
+    while child.try_wait()?.is_none() {
+        let done = std::fs::metadata(to).map_or(0, |m| m.len());
+        let total = std::fs::read_to_string(headers).ok().and_then(|h| content_length(&h));
+        report(Step::Downloading { done, total });
+        std::thread::sleep(REPORT_EVERY);
+    }
+    let out = child.wait_with_output()?;
+    if !out.status.success() {
+        bail!("curl（{}）：{}", out.status, String::from_utf8_lossy(&out.stderr).trim()); // i18n: 不翻（只进日志）
+    }
+    Ok(())
+}
+
+/// 安装包有多大：响应头里最后一次成功答复的 Content-Length。跳转、重试时头是一段接一段的，跳转那段的长度不算。
+fn content_length(headers: &str) -> Option<u64> {
+    let (mut ok, mut length) = (false, None);
+    for line in headers.lines() {
+        if line.starts_with("HTTP/") {
+            ok = line.split_whitespace().nth(1) == Some("200");
+            length = None;
+        } else if let Some((name, value)) = line.split_once(':')
+            && ok
+            && name.eq_ignore_ascii_case("content-length")
+        {
+            length = value.trim().parse().ok().filter(|n| *n > 0);
+        }
+    }
+    length
 }
 
 /// 新版满不满足旧版的签名要求：系统按它认应用，满足时授权跟着过去。
@@ -172,6 +244,16 @@ mod tests {
             dmg_url("0.2.0", "intel", "http://127.0.0.1:8787/appcast.json"),
             "http://127.0.0.1:8787/Onspec-intel.dmg"
         );
+    }
+
+    #[test]
+    fn the_size_comes_from_the_last_successful_response() {
+        let redirect = "HTTP/2 302 \r\nlocation: https://x\r\ncontent-length: 12\r\n\r\n";
+        assert_eq!(content_length(redirect), None, "跳转那段的长度不是安装包的");
+        assert_eq!(content_length(&format!("{redirect}HTTP/2 200 \r\nContent-Length: 3919382\r\n")), Some(3919382));
+        assert_eq!(content_length("HTTP/1.1 200 OK\r\nContent-Length: 0\r\n"), None);
+        assert_eq!(content_length("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n"), None);
+        assert_eq!(content_length("HTTP/1.1 200 OK\r\nContent-Length: 9\r\n\r\nHTTP/1.1 503 Busy\r\n"), None);
     }
 
     fn stage(name: &str) -> (PathBuf, Staged) {
@@ -217,9 +299,12 @@ mod tests {
         let cast = super::super::update::parse(&json, &feed).unwrap();
         let mut wrong = cast.clone();
         wrong.sha256.values_mut().for_each(|sum| *sum = "0".repeat(64));
-        let err = prepare(&wrong, Path::new(&app), &feed).unwrap_err();
+        let err = prepare(&wrong, Path::new(&app), &feed, &|_| ()).unwrap_err();
         assert!(crate::i18n::with_lang(crate::i18n::Lang::En, || format!("{err}")).contains("checksum"), "{err}");
-        let staged = prepare(&cast, Path::new(&app), &feed).unwrap();
+        let steps = std::cell::RefCell::new(Vec::new());
+        let staged = prepare(&cast, Path::new(&app), &feed, &|step| steps.borrow_mut().push(step)).unwrap();
+        assert!(matches!(steps.borrow().first(), Some(Step::Downloading { .. })), "{steps:?}");
+        assert_eq!(steps.borrow().last(), Some(&Step::Installing));
         let keeps = std::env::var_os("UPDATE_KEEPS_PERMISSION").is_some();
         assert_eq!(staged.loses_permission, !keeps, "同一张证书签的保留授权，ad-hoc 签名的不保留");
         assert!(same_app_to_macos(Path::new(&app), Path::new(&app)));

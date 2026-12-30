@@ -16,7 +16,9 @@ use objc2_app_kit::{
 use objc2_core_graphics::{CGBlendMode, CGContext};
 use objc2_foundation::{NSObjectProtocol, NSPoint, NSRect, NSSize, NSString};
 
+use crate::model::settings_model::status::fraction;
 use crate::platform::hotkeys::Command;
+use crate::ruler::UpdateState;
 
 /// 菜单能做的事：快捷键命令之外，还有只有菜单才有的几样。
 #[derive(Clone, Debug, PartialEq)]
@@ -34,10 +36,8 @@ pub enum MenuCommand {
 pub struct MenuState {
     pub visible: bool,
     pub toolbar_hidden: bool,
-    /// 有新版时的版本号：菜单顶上多出「更新到 Onspec x.y.z」。
-    pub update: Option<String>,
-    /// 正在下载、安装更新。
-    pub updating: bool,
+    /// 有新版时菜单顶上多出「更新到 Onspec x.y.z」，图标上多一个点；更新时那一项写走到哪一步。
+    pub update: UpdateState,
 }
 
 /// 键盘等价键：只用来在菜单右侧显示，按当前绑定（`shortcuts::current`）。
@@ -107,13 +107,18 @@ pub(crate) fn update_title(version: &str) -> String {
 pub fn model(s: &MenuState) -> Vec<Entry> {
     let run = MenuCommand::Run;
     let title = match &s.update {
-        Some(_) if s.updating => crate::tr!("正在更新…", "Updating…").to_owned(),
-        Some(version) => update_title(version),
-        None => String::new(),
+        UpdateState::Downloading { done, total, .. } => {
+            let percent = total.map(|_| format!(" {:.0}%", (fraction(*done, *total) * 100.0).floor()));
+            crate::trf!("正在下载更新{}", "Downloading Update{}", percent.unwrap_or_default())
+        }
+        UpdateState::Installing(_) | UpdateState::Waiting(_) => {
+            crate::tr!("正在安装更新", "Installing Update").to_owned()
+        }
+        state => state.version().map_or_else(String::new, update_title),
     };
     let Entry::Item(update) = item(title, Shortcut::None, MenuCommand::InstallUpdate) else { unreachable!() };
     vec![
-        Entry::Item(MenuItem { hidden: s.update.is_none(), ..update }),
+        Entry::Item(MenuItem { hidden: s.update.version().is_none(), ..update }),
         item(crate::tr!("截图…", "Capture…"), global("capture"), run(Command::Export)),
         item(crate::tr!("识别文字…", "Recognize Text…"), global("capture-text"), run(Command::Ocr)),
         item(crate::tr!("钉剪贴板里的内容", "Pin Clipboard"), global("pin-clipboard"), run(Command::PasteDesign)),
@@ -253,16 +258,27 @@ impl MenuTarget {
     }
 }
 
+/// 图标的说明：有新版本时说出来。
+fn icon_name(update: &UpdateState) -> String {
+    update.version().map_or_else(
+        || "Onspec".to_owned(),
+        |version| crate::trf!("Onspec，有新版本 {version}", "Onspec, {version} is available"),
+    )
+}
+
 /// 菜单栏图标：App 图标（`bundle/icon/make-icon.swift`）的单色版，深色方块上的刻度和十字线镂空。
 /// 18pt 下放不下那么多刻度，每边只留四根。模板图：颜色由系统按菜单栏深浅上。
-fn icon() -> Retained<NSImage> {
+/// `dot`：右上角加一个点，表示有新版本；周围挖空一圈，和方块分得开。
+fn icon(dot: bool) -> Retained<NSImage> {
     const SIDE: f64 = 18.0;
     /// 方块离图边 1pt，圆角和边长的比例同 App 图标。
     const BODY: (f64, f64) = (1.0, 16.0);
     const RADIUS: f64 = 3.6;
     /// 十字线交点。线都是 1pt 宽、落在半点上，1x 的屏上也清楚。
     const CROSS: f64 = 11.5;
-    let draw = block2::RcBlock::new(|_: NSRect| -> objc2::runtime::Bool {
+    /// 点的中心（离右上两边一样远）、半径、挖空的半径。
+    const DOT: (f64, f64, f64) = (3.5, 3.5, 5.0);
+    let draw = block2::RcBlock::new(move |_: NSRect| -> objc2::runtime::Bool {
         let Some(context) = NSGraphicsContext::currentContext().map(|c| c.CGContext()) else { return false.into() };
         let square = |x: f64, side: f64| NSRect::new(NSPoint::new(x, x), NSSize::new(side, side));
         let line = |path: &NSBezierPath, from: (f64, f64), to: (f64, f64)| {
@@ -287,6 +303,17 @@ fn icon() -> Retained<NSImage> {
         NSBezierPath::bezierPathWithOvalInRect(square(CROSS - 2.5, 5.0)).fill();
         CGContext::set_blend_mode(Some(&context), CGBlendMode::Normal);
         NSBezierPath::bezierPathWithOvalInRect(square(CROSS - 1.1, 2.2)).fill();
+        if dot {
+            let (inset, radius, gap) = DOT;
+            let disc = |r: f64| {
+                let origin = NSPoint::new(SIDE - inset - r, inset - r);
+                NSBezierPath::bezierPathWithOvalInRect(NSRect::new(origin, NSSize::new(2.0 * r, 2.0 * r)))
+            };
+            CGContext::set_blend_mode(Some(&context), CGBlendMode::Clear);
+            disc(gap).fill();
+            CGContext::set_blend_mode(Some(&context), CGBlendMode::Normal);
+            disc(radius).fill();
+        }
         CGContext::end_transparency_layer(Some(&context));
         true.into()
     });
@@ -300,6 +327,8 @@ pub struct StatusItem {
     menu: Retained<NSMenu>,
     target: Retained<MenuTarget>,
     entries: Vec<Entry>,
+    /// 图标的说明（悬停、读屏）；有新版本时带版本号，跟着界面语言变。
+    name: String,
 }
 
 impl StatusItem {
@@ -311,25 +340,29 @@ impl StatusItem {
     }
 
     /// 在菜单栏放图标。必须在主线程调用。
-    pub fn install(entries: Vec<Entry>) -> Option<Self> {
+    pub fn install(state: &MenuState) -> Option<Self> {
         let mtm = MainThreadMarker::new()?;
         let item = NSStatusBar::systemStatusBar().statusItemWithLength(NSVariableStatusItemLength);
-        if let Some(button) = item.button(mtm) {
-            let name = NSString::from_str("Onspec");
-            let image = icon();
-            image.setAccessibilityDescription(Some(&name));
-            button.setImage(Some(&image));
-            button.setToolTip(Some(&name));
-        }
         let menu = NSMenu::new(mtm);
         // 自己管可用性：默认会按「target 能不能响应」自动启用，禁用不了
         menu.setAutoenablesItems(false);
         let target = MenuTarget::new(mtm);
         menu.setDelegate(Some(ProtocolObject::from_ref(&*target)));
         item.setMenu(Some(&menu));
-        let mut status = Self { item, menu, target, entries: Vec::new() };
-        status.rebuild(mtm, entries);
+        let mut status = Self { item, menu, target, entries: Vec::new(), name: icon_name(&state.update) };
+        status.draw_icon(mtm, state.update.version().is_some());
+        status.rebuild(mtm, model(state));
         Some(status)
+    }
+
+    /// 图标，有新版本时带点；悬停说明和读屏也说一声。
+    fn draw_icon(&self, mtm: MainThreadMarker, dot: bool) {
+        let Some(button) = self.item.button(mtm) else { return };
+        let name = NSString::from_str(&self.name);
+        let image = icon(dot);
+        image.setAccessibilityDescription(Some(&name));
+        button.setImage(Some(&image));
+        button.setToolTip(Some(&name));
     }
 
     fn rebuild(&mut self, mtm: MainThreadMarker, entries: Vec<Entry>) {
@@ -372,8 +405,16 @@ impl StatusItem {
         self.apply(entries);
     }
 
-    /// 模型变了才动菜单：结构不变时只改文字和显不显示（菜单开着时也安全）。
-    pub fn update(&mut self, entries: Vec<Entry>) {
+    /// 状态变了才动图标和菜单：菜单结构不变时只改文字和显不显示（菜单开着时也安全）。
+    pub fn update(&mut self, state: &MenuState) {
+        let name = icon_name(&state.update);
+        if self.name != name {
+            self.name = name;
+            if let Some(mtm) = MainThreadMarker::new() {
+                self.draw_icon(mtm, state.update.version().is_some());
+            }
+        }
+        let entries = model(state);
         if entries == self.entries {
             return;
         }
@@ -440,7 +481,7 @@ mod tests {
     use super::*;
 
     fn state() -> MenuState {
-        MenuState { visible: true, toolbar_hidden: false, update: None, updating: false }
+        MenuState { visible: true, toolbar_hidden: false, update: UpdateState::Idle }
     }
 
     fn items(entries: &[Entry]) -> Vec<&MenuItem> {
@@ -460,14 +501,8 @@ mod tests {
     /// 菜单栏图标和 App 图标是同一个造型：深色方块，刻度和十字线镂空，交点实心。
     #[test]
     fn the_icon_is_the_app_icon_in_one_color() {
-        let image = icon();
-        assert!(image.isTemplate());
-        let tiff = image.TIFFRepresentation().expect("画得出来");
-        let bitmap = objc2_app_kit::NSBitmapImageRep::imageRepWithData(&tiff).expect("是位图");
-        let scale = bitmap.pixelsWide() as f64 / image.size().width;
-        let alpha = |x: f64, y: f64| {
-            bitmap.colorAtX_y((x * scale) as isize, (y * scale) as isize).expect("在图里").alphaComponent()
-        };
+        assert!(icon(false).isTemplate() && icon(true).isTemplate());
+        let alpha = alpha_of(false);
         assert!(alpha(7.0, 7.0) > 0.9, "方块");
         assert!(alpha(11.5, 11.5) > 0.7, "交点");
         assert!(alpha(11.5, 15.5) < 0.1 && alpha(15.5, 11.5) < 0.1, "十字线");
@@ -475,10 +510,27 @@ mod tests {
         assert!(alpha(0.2, 0.2) < 0.1, "圆角外");
     }
 
+    /// 图标上一点有多实，原点在左上角。
+    fn alpha_of(dot: bool) -> impl Fn(f64, f64) -> f64 {
+        let image = icon(dot);
+        let tiff = image.TIFFRepresentation().expect("画得出来");
+        let bitmap = objc2_app_kit::NSBitmapImageRep::imageRepWithData(&tiff).expect("是位图");
+        let scale = bitmap.pixelsWide() as f64 / image.size().width;
+        move |x, y| bitmap.colorAtX_y((x * scale) as isize, (y * scale) as isize).expect("在图里").alphaComponent()
+    }
+
+    #[test]
+    fn a_new_version_puts_a_separate_dot_on_the_icon() {
+        let (plain, dotted) = (alpha_of(false), alpha_of(true));
+        assert!(dotted(14.5, 3.5) > 0.9, "点");
+        assert!(plain(14.0, 7.7) > 0.9 && dotted(14.0, 7.7) < 0.2, "点和方块之间空一圈");
+        assert!(dotted(4.5, 14.0) > 0.9, "其余照旧");
+    }
+
     #[test]
     fn shape_does_not_depend_on_state() {
         let a = model(&state());
-        let other = MenuState { visible: false, toolbar_hidden: true, update: Some("9.9.9".into()), updating: true };
+        let other = MenuState { visible: false, toolbar_hidden: true, update: UpdateState::Installing("9.9.9".into()) };
         let b = model(&other);
         let shape = |m: &[Entry]| m.iter().map(|e| matches!(e, Entry::Separator)).collect::<Vec<_>>();
         assert_eq!(shape(&a), shape(&b));
@@ -516,9 +568,19 @@ mod tests {
     #[test]
     fn update_shows_only_when_a_new_version_is_known() {
         assert!(find(&model(&state()), MenuCommand::InstallUpdate).hidden);
-        let newer = model(&MenuState { update: Some("0.6.0".into()), ..state() });
-        let item = find(&newer, MenuCommand::InstallUpdate);
-        assert!(!item.hidden);
-        assert_eq!(item.title, "更新到 Onspec 0.6.0");
+        let version = || "0.6.0".to_owned();
+        let loading = |done, total| UpdateState::Downloading { version: version(), done, total };
+        for (update, title) in [
+            (UpdateState::Available(version()), "更新到 Onspec 0.6.0"),
+            (UpdateState::InstallFailed(version()), "更新到 Onspec 0.6.0"),
+            (loading(0, None), "正在下载更新"),
+            (loading(429, Some(1000)), "正在下载更新 42%"),
+            (UpdateState::Installing(version()), "正在安装更新"),
+        ] {
+            let menu = model(&MenuState { update, ..state() });
+            let item = find(&menu, MenuCommand::InstallUpdate);
+            assert!(!item.hidden);
+            assert_eq!(item.title, title);
+        }
     }
 }
