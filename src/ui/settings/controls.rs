@@ -201,6 +201,32 @@ pub fn capsule(content: &str) -> View {
         .child(label(content, 12.0, TEXT))
 }
 
+/// 进度条：`done` 是 0–1，走的时候滑过去，不一格一格跳。
+pub fn progress_bar(name: &str, done: f32) -> View {
+    const H: f32 = 4.0;
+    let percent = (done * 100.0).floor();
+    let value = AccessibilityValue { min: Some(0.0), max: Some(100.0), now: Some(percent), ..Default::default() };
+    let fill = view()
+        .w_full()
+        .h_full()
+        .rounded_full()
+        .bg(rgb(ACCENT))
+        .translate_x(relative(done - 1.0))
+        .transition_transform()
+        .duration(motion::FAST)
+        .ease_out();
+    row()
+        .w_full()
+        .h(px(H))
+        .rounded_full()
+        .overflow_hidden()
+        .bg(rgb(TOGGLE_OFF))
+        .role(AccessibilityRole::Progressbar)
+        .label(name.to_owned())
+        .accessibility_value(Some(value))
+        .child(fill)
+}
+
 /// 分段按钮：每段是文字、是否选中、点了发什么（None：眼下不能改）；`h` 是每段的高度。选中的那段下面垫一块浅色，换一段时滑过去。
 ///
 /// 只能排成一行：垫的那块只跟着选中的那段左右走（见 `View::follow`），换了行它就对不上了。

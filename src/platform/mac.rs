@@ -677,6 +677,12 @@ pub fn floating_frame(window: &NSWindow) -> Option<Rect> {
     (window.isVisible() && window.level() >= OWN_WINDOW_LEVEL).then(|| window_frame(window))
 }
 
+/// 窗口眼下显示着。转到后台就自动藏起来的窗口（`hidesOnDeactivate`）那时 `isVisible` 不可靠，另看应用在不在前台。
+pub fn in_sight(window: &NSWindow) -> bool {
+    let active = objc2_app_kit::NSApplication::sharedApplication(objc2::MainThreadOnly::mtm(window)).isActive();
+    window.isVisible() && (active || !window.hidesOnDeactivate())
+}
+
 /// 当前前台应用（不是自己时）。打开设置窗口前记下，关掉后把焦点还给它。
 pub fn frontmost_other_app() -> Option<Retained<objc2_app_kit::NSRunningApplication>> {
     let app = objc2_app_kit::NSWorkspace::sharedWorkspace().frontmostApplication()?;

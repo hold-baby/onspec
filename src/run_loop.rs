@@ -84,7 +84,6 @@ pub fn start(mtm: MainThreadMarker) {
     let mut ruler = Ruler::new(saved, hotkeys);
     ruler.welcome_unless_granted(mac::screen_capture_access(false));
     ruler.report_hotkey_failures(true);
-    ruler.greet_after_update(std::env::args().skip(1));
     ruler.install_status_item();
     ruler.open_clothesline();
     let mut bridge = Bridge::new(toolbar_model::toolbar_model(&ruler), wake);
@@ -92,6 +91,8 @@ pub fn start(mtm: MainThreadMarker) {
     // 先开工具栏：采集启动时要把它也排除掉
     windows.open_toolbar(mtm, &mut ruler, &bridge);
     windows.open_overlays(mtm, &mut ruler, &mut bridge, on_beat);
+    // 说在光标所在的屏上：要等上面把各块屏建好
+    ruler.greet_after_update(std::env::args().skip(1));
     let mut shell = Shell { mtm, ruler, bridge, windows, known: mac::display_layout(), since_check: Duration::ZERO };
     shell.publish();
     let effects = shell.ruler.take_effects();

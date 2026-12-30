@@ -47,6 +47,7 @@ pub use export_job::ExportStage;
 pub use guide_ops::run_dialog;
 pub use measuring::{MeasureBox, Pin, Probe};
 pub use region_capture::{CaptureButton, Phase};
+pub use updater::UpdateState;
 
 use crate::i18n::T;
 use crate::model::guides::{Axis, GuideId, Guides};
@@ -85,6 +86,24 @@ const CAPTURE_RETRY_MAX: Duration = Duration::from_secs(60);
 /// 人离开电脑后流会一直开着；有任何光标移动或按键（`Ruler::note_activity`）立刻恢复。
 const CAPTURE_IDLE_SLEEP: Duration = Duration::from_secs(60);
 const TOAST: Duration = Duration::from_millis(1600);
+
+/// 屏幕上的一句提示，过一会儿自己消失。
+#[derive(Clone, Debug, PartialEq)]
+pub struct Toast {
+    pub text: String,
+    pub until: Instant,
+    pub place: ToastPlace,
+}
+
+/// 提示画在哪。
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum ToastPlace {
+    /// 工具栏旁边；工具栏藏着时在屏幕顶上。
+    Toolbar,
+    /// 第 `screen` 块屏的顶部居中。
+    Top { screen: usize },
+}
+
 /// 光标停下后还保持高频轮询多久；之后降频，静止时不重画。
 const MOTION_HOLD: Duration = Duration::from_millis(300);
 
@@ -353,7 +372,7 @@ pub struct Ruler {
     next_id: u64,
     /// 最近一次测量的文字，⌘C 复制它。
     last_measure: Option<String>,
-    pub toast: Option<(String, Instant)>,
+    pub toast: Option<Toast>,
     pub toolbar: Toolbar,
     history: History<Snapshot>,
     /// 任何会影响画面的修改都加一，`tick` 据此判断要不要重画。
@@ -546,16 +565,33 @@ impl Ruler {
     }
 
     pub fn toast_text(&self) -> Option<&str> {
-        self.toast.as_ref().filter(|(_, until)| Instant::now() < *until).map(|(t, _)| t.as_str())
+        self.shown_toast().map(|t| t.text.as_str())
+    }
+
+    /// 还没到期的提示。
+    pub fn shown_toast(&self) -> Option<&Toast> {
+        self.toast.as_ref().filter(|t| Instant::now() < t.until)
     }
 
     fn toast(&mut self, text: impl Into<String>) {
         self.toast_for(text, TOAST);
     }
 
+    /// 刚才那下操作的结果：说在工具栏旁边。
     fn toast_for(&mut self, text: impl Into<String>, duration: Duration) {
+        self.show_toast(text.into(), duration, ToastPlace::Toolbar);
+    }
+
+    /// 应用自己的事（有新版本、更新好了），不是哪次操作的结果：说在用户正看着的那块屏的顶上。
+    fn announce(&mut self, text: impl Into<String>, duration: Duration) {
+        let screen = self.cursor_screen().unwrap_or(0);
+        self.show_toast(text.into(), duration, ToastPlace::Top { screen });
+    }
+
+    fn show_toast(&mut self, text: String, duration: Duration, place: ToastPlace) {
         // 文案里写的是默认键，换成当前绑定（见 `shortcuts::fill`）
-        self.toast = Some((crate::model::shortcuts::fill(&text.into()), Instant::now() + duration));
+        let text = crate::model::shortcuts::fill(&text);
+        self.toast = Some(Toast { text, until: Instant::now() + duration, place });
         self.touch();
     }
 
@@ -563,7 +599,7 @@ impl Ruler {
     /// 这一轮前后的画面状态——不在这里改状态就没人把它从屏幕上抹掉（实测截完区域后提示一直停着，
     /// 要等下一次光标移动之类的改动才消失）。
     fn expire_toast(&mut self) {
-        if self.toast.as_ref().is_some_and(|(_, until)| Instant::now() >= *until) {
+        if self.toast.as_ref().is_some_and(|t| Instant::now() >= t.until) {
             self.toast = None;
             self.touch();
         }
@@ -853,13 +889,22 @@ impl Ruler {
 
     /// toast、标注面板画在哪块屏：工具栏所在的屏；工具栏隐藏时跟着光标。
     pub fn chrome_screen(&self) -> usize {
-        self.toolbar_screen()
-            .or(self.pointer.map(|p| p.screen))
-            .or_else(|| {
-                let cursor = mac::cursor();
-                self.screens.iter().position(|s| s.frame.contains(cursor))
-            })
-            .unwrap_or(0)
+        self.toolbar_screen().or_else(|| self.cursor_screen()).unwrap_or(0)
+    }
+
+    /// 屏幕顶上的提示和它在哪块屏；那块屏刚拔掉时改到第一块。
+    pub fn announcement(&self) -> Option<(&Toast, usize)> {
+        let toast = self.shown_toast()?;
+        let ToastPlace::Top { screen } = toast.place else { return None };
+        Some((toast, if screen < self.screens.len() { screen } else { 0 }))
+    }
+
+    /// 光标在哪块屏。
+    fn cursor_screen(&self) -> Option<usize> {
+        self.pointer.map(|p| p.screen).or_else(|| {
+            let cursor = mac::cursor();
+            self.screens.iter().position(|s| s.frame.contains(cursor))
+        })
     }
 }
 
@@ -883,7 +928,7 @@ mod tests {
         r.toast_for("已截区域并复制", TOAST);
         assert!(r.view_key().toast, "刚提示完，画面上有 toast");
         // 等到期：把到期时刻拨到过去
-        r.toast.as_mut().expect("有 toast").1 = Instant::now() - Duration::from_millis(1);
+        r.toast.as_mut().expect("有 toast").until = Instant::now() - Duration::from_millis(1);
         // 之后的那一轮 tick：先取这一轮开始时的画面状态，再走各个 poll
         let before = r.view_key();
         r.expire_toast();

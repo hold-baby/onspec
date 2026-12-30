@@ -18,6 +18,7 @@ use nsh_core::element::{SignalEquals, element_ref, signal_with, stored};
 use nsh_core::prelude::*;
 
 use crate::bridge::{self, Feed, SettingsFrame};
+use crate::model::settings_model::status::RowStatus;
 use crate::model::settings_model::{
     Control, Edit, HotkeyReset, HotkeyRow, Item, Page, Row, SettingsAction, SettingsModel, ShortcutsView, Value,
 };
@@ -32,7 +33,7 @@ use crate::ui::kit::{
 use crate::ui::motion::{self, Eased};
 use crate::ui::overlay::mods;
 use crate::windows::WindowEvent;
-use controls::{capsule, categories, on_tap, segments, stepper, swatches, tab, tab_list, toggle};
+use controls::{capsule, categories, on_tap, progress_bar, segments, stepper, swatches, tab, tab_list, toggle};
 
 /// 卡片里的内容、卡片外的小节标题和说明离卡片左右边多远：写在一处，几样的字才在同一条线上。
 const INSET: f32 = 12.0;
@@ -100,6 +101,9 @@ pub fn SettingsRoot(props: SettingsProps) -> impl IntoElement {
             let next = rx.borrow_and_update().clone();
             if frame.with_untracked(|now| rearranged(now, &next)) {
                 animate_layout(motion::rearrange());
+            }
+            for text in frame.with_untracked(|now| news(&now.model, &next.model)) {
+                announce_for_accessibility(text);
             }
             frame.set(next);
         }
@@ -178,11 +182,26 @@ fn rearranged(old: &SettingsFrame, new: &SettingsFrame) -> bool {
     let place = |f: &SettingsFrame| (f.lang, f.model.page, f.model.shortcuts);
     let shape = |m: &SettingsModel| {
         let rows: Vec<_> = (m.sections.iter().filter(|s| s.section.page == m.page).flat_map(|s| &s.rows))
-            .map(|(item, row)| (item.key, row.note.is_some()))
+            .map(|(item, row)| (item.key, row.note.is_some(), status_shape(row.status.as_ref())))
             .collect();
         (rows, m.message.is_some(), m.clash.is_some(), m.needs_fn)
     };
     place(old) == place(new) && (shape(&old.model) != shape(&new.model) || old.model.hotkeys != new.model.hotkeys)
+}
+
+/// 状态占几行：有没有字、有没有进度条。数字在走时不算变。
+fn status_shape(status: Option<&RowStatus>) -> Option<bool> {
+    status.map(|s| s.progress.is_some())
+}
+
+/// 哪几行的状态换了一步：读屏念出来，焦点不在那一行也听得到。进度的数字在走时不念。
+fn news(old: &SettingsModel, new: &SettingsModel) -> Vec<String> {
+    let spoken = |m: &SettingsModel, key| {
+        let mut rows = m.sections.iter().flat_map(|s| &s.rows);
+        rows.find(|(i, _)| i.key == key).and_then(|(_, r)| r.status.as_ref()).map(|s| s.spoken.clone())
+    };
+    let rows = new.sections.iter().flat_map(|s| &s.rows);
+    rows.filter_map(|(i, _)| spoken(new, i.key).filter(|text| spoken(old, i.key).as_ref() != Some(text))).collect()
 }
 
 /// 左侧分类：红绿灯下面按组排，选中的一行铺浅底、字加粗；最下面是版本号。
@@ -391,7 +410,10 @@ fn setting_row(item: &'static Item, row_state: &Row, act: &Act) -> AnyElement {
         (Control::Swatches(colors), Value::Index(selected)) => swatches(key, name, colors, selected, act),
         // 好几行的按钮都叫「打开」：读屏要连这一行的名字一起念
         (Control::Button, Value::Button(text)) => {
-            on_tap(capsule(text), format!("{text}, {name}"), act, move |_| SettingsAction::Edit(key, Edit::Press))
+            let button = capsule(text).opacity(if row_state.busy { 0.5 } else { 1.0 });
+            // 正在做的时候不禁用：禁用会丢键盘焦点。多按一下没有作用，模型那边不会重来
+            on_tap(button, format!("{text}, {name}"), act, move |_| SettingsAction::Edit(key, Edit::Press))
+                .accessibility_state(AccessibilityState { busy: row_state.busy, ..Default::default() })
                 .disabled(!row_state.enabled)
                 .into_element()
         }
@@ -401,15 +423,23 @@ fn setting_row(item: &'static Item, row_state: &Row, act: &Act) -> AnyElement {
     for sub in hint.map(sentence).into_iter().chain(row_state.note.clone()) {
         title = title.child(label(sub, 12.0, SECONDARY));
     }
+    if let Some(status) = &row_state.status {
+        title = title.child(label(status.text.clone(), 12.0, if status.warn { WARN } else { TEXT }));
+    }
     let line = row().items_center().gap(px(16.0)).min_h(px(40.0)).px(px(INSET)).py(px(8.0)).child(title);
     // 控件一律靠右；选项多（取色格式 7 个）的放到标签下面占一整行，不挤成两行、剩一个孤零零的
     let wide = matches!(item.control, Control::Choice(options) if options.len() > 5);
-    let line = if wide {
-        column().child(line).child(row().px(px(INSET)).pb(px(10.0)).child(control))
+    // 外面总有这一层，不看有没有进度条：层数一变，里面的按钮就是新的一个，会丢键盘焦点
+    let mut body = column();
+    body = if wide {
+        body.child(line).child(row().px(px(INSET)).pb(px(10.0)).child(control))
     } else {
-        line.child(row().flex_shrink(1.0).min_w(px(0.0)).justify_end().child(control))
+        body.child(line.child(row().flex_shrink(1.0).min_w(px(0.0)).justify_end().child(control)))
     };
-    line.opacity(if row_state.enabled { 1.0 } else { 0.5 }).eased_all().into_element()
+    if let Some((done, name)) = row_state.status.as_ref().and_then(|s| Some((s.progress?, &s.spoken))) {
+        body = body.child(view().px(px(INSET)).pb(px(12.0)).child(progress_bar(name, done)));
+    }
+    body.opacity(if row_state.enabled { 1.0 } else { 0.5 }).eased_all().into_element()
 }
 
 /// 快捷键页：顶上切「改全局键 / 全部快捷键」，下面一排分类，一次只列选中的那一类。
@@ -586,6 +616,32 @@ mod tests {
         assert_eq!(split_label("Units"), ("Units", None));
         // 括号不在末尾的不拆
         assert_eq!(split_label("@2x (retina) scale"), ("@2x (retina) scale", None));
+    }
+
+    #[test]
+    fn each_step_of_an_update_is_read_out_once() {
+        use crate::model::settings_model::{Key, SettingsUi, SystemState, settings_model_for};
+        let system = SystemState {
+            login: crate::platform::login_item::LoginState::Off,
+            screen_recording: true,
+            function_keys: true,
+        };
+        let r = crate::ruler::Ruler::new(Default::default(), None);
+        let with = |status: Option<RowStatus>| {
+            let mut m = settings_model_for(&r, &SettingsUi::new(Page::General, system.clone(), None));
+            let rows = m.sections.iter_mut().flat_map(|s| &mut s.rows);
+            rows.for_each(|(i, row)| {
+                if i.key == Key::CheckNow {
+                    row.status = status.clone();
+                }
+            });
+            m
+        };
+        let loading = |text: &str| Some(RowStatus { text: text.into(), ..RowStatus::plain("正在下载") });
+        assert_eq!(news(&with(None), &with(loading("1 MB"))), ["正在下载"]);
+        assert!(news(&with(loading("1 MB")), &with(loading("2 MB"))).is_empty(), "只是数字在走");
+        assert_eq!(news(&with(loading("2 MB")), &with(Some(RowStatus::plain("正在安装")))), ["正在安装"]);
+        assert!(news(&with(Some(RowStatus::plain("好了"))), &with(None)).is_empty());
     }
 
     #[test]

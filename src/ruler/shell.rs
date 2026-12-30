@@ -7,14 +7,15 @@ use global_hotkey::hotkey::HotKey;
 use objc2::rc::Retained;
 use objc2_app_kit::{NSRunningApplication, NSWindow};
 
-use super::Ruler;
+use super::{Ruler, Toast, ToastPlace};
 use crate::host::Effect;
-use crate::model::settings_model::{self, Page, Recording, SettingsAction, SettingsUi, SystemState, WindowOp};
+use crate::model::settings_model::status::RowStatus;
+use crate::model::settings_model::{self, Key, Page, Recording, SettingsAction, SettingsUi, SystemState, WindowOp};
 use crate::model::store::Settings;
 use crate::platform::export::ExportTarget;
 use crate::platform::login_item;
 use crate::platform::mac;
-use crate::platform::status_item::{self, MenuCommand, MenuState, StatusItem};
+use crate::platform::status_item::{MenuCommand, MenuState, StatusItem};
 
 #[derive(Default)]
 pub struct Shell {
@@ -27,6 +28,8 @@ pub struct Shell {
     /// 上一轮已经提示过的失败键。等所有键组同步结束后再汇总。
     reported_keys: Vec<HotKey>,
     registration_toast_until: Option<std::time::Instant>,
+    /// 设置里点的事的结果，写在点的那一行；关掉窗口就清掉。更新的不在这里，见 `Ruler::update_state`。
+    row_status: Vec<(Key, RowStatus)>,
 }
 
 impl Shell {
@@ -67,17 +70,12 @@ fn website(page: &str) -> String {
 
 impl Ruler {
     fn menu_state(&self) -> MenuState {
-        MenuState {
-            visible: self.visible,
-            toolbar_hidden: self.settings.toolbar_hidden,
-            update: self.update_available(),
-            updating: self.updating(),
-        }
+        MenuState { visible: self.visible, toolbar_hidden: self.settings.toolbar_hidden, update: self.update_state() }
     }
 
     /// 启动时在菜单栏放图标。
     pub fn install_status_item(&mut self) {
-        self.shell.status = StatusItem::install(status_item::model(&self.menu_state()));
+        self.shell.status = StatusItem::install(&self.menu_state());
         if self.shell.status.is_none() {
             log::warn!("菜单栏图标没放上（不在主线程？）");
         }
@@ -97,12 +95,12 @@ impl Ruler {
                 MenuCommand::OpenRecentPin(path) => self.load_design(path),
                 MenuCommand::ToggleToolbar => self.set_toolbar_hidden(!self.settings.toolbar_hidden),
                 MenuCommand::OpenSettings => self.open_settings(),
-                MenuCommand::InstallUpdate => self.install_update(),
+                MenuCommand::InstallUpdate => self.install_update_from_menu(),
             }
         }
-        let entries = status_item::model(&self.menu_state());
+        let state = self.menu_state();
         if let Some(status) = self.shell.status.as_mut() {
-            status.update(entries);
+            status.update(&state);
         }
         true
     }
@@ -115,15 +113,32 @@ impl Ruler {
             .and_then(|exe| exe.ancestors().nth(2).map(|contents| contents.join("Resources/THIRD-PARTY-LICENSES.txt")))
             .filter(|path| path.is_file());
         let Some(path) = path else {
-            self.toast(crate::tr!(
+            let text = crate::tr!(
                 "只有安装的 Onspec.app 里带第三方许可文件",
                 "Third-party licenses ship inside the installed Onspec.app"
-            ));
+            );
+            self.set_row_status(Key::Licenses, RowStatus::warn(text));
             return;
         };
         if let Err(err) = std::process::Command::new("/usr/bin/open").arg("-t").arg(&path).spawn() {
             log::error!("打开 {} 失败：{err}", path.display());
+            let text = crate::tr!("打不开第三方许可文件", "Couldn't open the license file");
+            self.set_row_status(Key::Licenses, RowStatus::warn(text));
         }
+    }
+
+    /// 设置里点的 `key` 那一行有了结果：写在那一行；窗口不在眼前就说在屏幕顶上，已经关了就不留到下次打开。
+    pub(super) fn set_row_status(&mut self, key: Key, status: RowStatus) {
+        self.report(status.text.clone());
+        self.shell.row_status.retain(|(k, _)| *k != key);
+        if self.shell.settings_open {
+            self.shell.row_status.push((key, status));
+        }
+        self.touch();
+    }
+
+    pub fn row_status(&self, key: Key) -> Option<&RowStatus> {
+        self.shell.row_status.iter().find(|(k, _)| *k == key).map(|(_, status)| status)
     }
 
     /// 执行排着的 `onspec://` 链接（见 `crate::model::url_scheme`）。返回 false 表示要退出。
@@ -253,6 +268,11 @@ impl Ruler {
         self.shell.settings_open
     }
 
+    /// 设置窗口正显示着。切到别的应用时它会跟着藏起来，不算。
+    pub(super) fn settings_in_sight(&self) -> bool {
+        self.shell.settings_open && self.shell.settings_ns.as_ref().is_none_or(|w| mac::in_sight(w))
+    }
+
     pub fn settings_opened(&mut self, ns: Option<Retained<NSWindow>>) {
         self.shell.settings_open = true;
         self.shell.settings_ns = ns;
@@ -311,6 +331,8 @@ impl Ruler {
     pub fn settings_closed(&mut self) -> Option<Retained<NSRunningApplication>> {
         self.shell.settings_open = false;
         self.shell.settings_ns = None;
+        self.shell.row_status.clear();
+        self.forget_update_outcome();
         let previous = self.shell.previous_app.take();
         if let Some(app) = &previous {
             // 马上要把前台还给它：交还过去不能算「用户离开」（见 focus.rs）
@@ -416,9 +438,9 @@ impl Ruler {
         if let Some(message) = message {
             let until = std::time::Instant::now() + Duration::from_secs(6);
             self.shell.registration_toast_until = Some(until);
-            self.toast = Some((message, until));
+            self.toast = Some(Toast { text: message, until, place: ToastPlace::Toolbar });
         } else if let Some(until) = self.shell.registration_toast_until.take()
-            && self.toast.as_ref().is_some_and(|(_, end)| *end == until)
+            && self.toast.as_ref().is_some_and(|t| t.until == until)
         {
             self.toast = None;
         }

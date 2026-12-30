@@ -6,7 +6,11 @@
 //! - 整个窗口：`settings_model_for` 按模型和窗口自己的状态（`SettingsUi`：页、录键、系统状态）生成要画的内容；
 //!   窗口里的操作是 `SettingsAction`，由 `Ruler::settings_action` 落到模型上（见 `ruler/shell.rs`）。
 
+pub mod status;
+
 use std::collections::BTreeMap;
+
+use status::RowStatus;
 
 use crate::i18n::{LanguagePref, T};
 use crate::model::annotation::{COLORS, WIDTHS};
@@ -332,11 +336,15 @@ pub struct Row {
     /// 控件下面的一行小字（自选文件夹的路径、开机启动不可用的原因）。
     pub note: Option<String>,
     pub enabled: bool,
+    /// 点过了，正在做：按钮先不接第二下。
+    pub busy: bool,
+    /// 点了之后走到哪一步、结果怎样。
+    pub status: Option<RowStatus>,
 }
 
 impl Row {
     fn new(value: Value) -> Self {
-        Self { value, note: None, enabled: true }
+        Self { value, note: None, enabled: true, busy: false, status: None }
     }
 }
 
@@ -840,19 +848,13 @@ pub fn settings_model_for(r: &Ruler, ui: &SettingsUi) -> SettingsModel {
     let mut sections: Vec<SectionRows> = Vec::new();
     for item in ITEMS {
         let Some(mut row) = row(item.key, s, &ui.system) else { continue };
-        if item.key == Key::CheckNow {
-            row.note = Some(match r.update_available() {
-                Some(version) => {
-                    row.enabled = !r.updating();
-                    row.value = Value::Button(if r.updating() {
-                        crate::tr!("正在更新…", "Updating…")
-                    } else {
-                        crate::tr!("更新", "Update")
-                    });
-                    crate::trf!("现在是 {}，有新版本 {version}", "You have {}. {version} is available", crate::VERSION)
-                }
-                None => crate::VERSION.to_owned(),
-            });
+        match item.key {
+            Key::CheckNow => row = status::version_row(&r.update_state()),
+            Key::Diagnostics => row.busy = r.exporting_diagnostics(),
+            _ => {}
+        }
+        if let Some(status) = r.row_status(item.key) {
+            row.status = Some(status.clone());
         }
         match sections.last_mut() {
             Some(rows) if rows.section == item.section => rows.rows.push((item, row)),
