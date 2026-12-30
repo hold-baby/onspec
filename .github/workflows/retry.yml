@@ -1,5 +1,6 @@
 # macOS 机器紧张时，任务排 15 分钟分不到机器就被 GitHub 取消。Release 和 main 上的 Check 遇到这种情况，自动重跑没跑成的任务，
 # 已经成功的（比如打好的包）留用。只要有一个任务是真的失败，就不重跑。
+# 最多跑到第 40 次，约 10 小时：发 0.1.5 时等了 8 个多小时才分到机器。GitHub 限制一次运行最多重跑 50 次，剩下的留给手动重跑。
 # 签名任务重跑时要重新批准：批准只对那一次有效。
 name: Retry without runners
 
@@ -17,7 +18,7 @@ jobs:
     if: >-
       github.event.workflow_run.event == 'push' &&
       github.event.workflow_run.conclusion != 'success' &&
-      github.event.workflow_run.run_attempt < 5
+      github.event.workflow_run.run_attempt < 40
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
