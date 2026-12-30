@@ -10,6 +10,8 @@ use objc2::rc::Retained;
 use objc2_app_kit::{NSRunningApplication, NSWindow};
 
 use super::{CaptureState, Ruler, Tool};
+use crate::model::settings_model::Key;
+use crate::model::settings_model::status::RowStatus;
 use crate::platform::diagnostics;
 use crate::platform::mac;
 
@@ -209,8 +211,7 @@ impl Ruler {
 
     /// 打包日志、存档和系统信息到桌面（后台跑，结果在 tick 里收）。
     pub(super) fn export_diagnostics(&mut self) {
-        if self.onboarding.exporting.is_some() {
-            self.toast(crate::tr!("正在导出诊断信息…", "Exporting diagnostics…"));
+        if self.exporting_diagnostics() {
             return;
         }
         let snapshot = diagnostics::Snapshot {
@@ -251,8 +252,11 @@ impl Ruler {
             let _ = tx.send(diagnostics::export(&snapshot));
         });
         self.onboarding.exporting = Some(rx);
-        self.toast(crate::tr!("正在导出诊断信息…", "Exporting diagnostics…"));
-        self.touch();
+        self.set_row_status(Key::Diagnostics, RowStatus::plain(crate::tr!("正在导出", "Exporting")));
+    }
+
+    pub fn exporting_diagnostics(&self) -> bool {
+        self.onboarding.exporting.is_some()
     }
 
     fn poll_diagnostics(&mut self) {
@@ -268,21 +272,21 @@ impl Ruler {
         match result {
             Ok(path) => {
                 log::info!("诊断信息已导出到 {}", path.display());
-                self.toast_for(
-                    crate::tr!(
-                        "诊断信息已存到桌面（含日志和参考线存档），发给开发者即可",
-                        "Diagnostics saved to your Desktop (with logs and saved guides). Send the file to the developer"
-                    ),
-                    Duration::from_secs(5),
+                let text = crate::tr!(
+                    "诊断信息已存到桌面（含日志和参考线存档），发给开发者即可",
+                    "Diagnostics saved to your Desktop (with logs and saved guides). Send the file to the developer"
                 );
+                self.set_row_status(Key::Diagnostics, RowStatus::plain(text));
+                // 访达一到前面，设置窗口就跟着应用藏起来了：屏幕顶上也说一遍
+                self.announce(text, Duration::from_secs(6));
                 diagnostics::reveal(&path);
             }
             Err(err) => {
                 log::error!("导出诊断信息失败：{err:#}", err = crate::i18n::Zh(&err));
-                self.toast(crate::trf!("导出诊断信息失败：{err}", "Couldn't export diagnostics: {err}"));
+                let text = crate::trf!("导出诊断信息失败：{err}", "Couldn't export diagnostics: {err}");
+                self.set_row_status(Key::Diagnostics, RowStatus::warn(text));
             }
         }
-        self.touch();
     }
 }
 

@@ -206,8 +206,10 @@ pub enum FloatId {
     Loupe,
     /// 晾衣绳的说明。
     LineTip,
-    /// 工具栏按钮的说明、toast。
+    /// 工具栏按钮的说明、贴着工具栏的 toast。
     Chrome,
+    /// 屏幕顶上的 toast。
+    Announcement,
 }
 
 /// 一件浮着的界面：`prims` 是它在 `Scene::prims` 里的那一段。同一个 `id` 换了内容或位置时直接换，不淡。
@@ -323,7 +325,7 @@ fn line(axis: Axis, pos: f32, width: f32, color: Color) -> Prim {
 
 /// 这块屏的覆盖层要画的全部内容。
 pub fn overlay_scene(r: &Ruler, index: usize) -> Scene {
-    use FloatId::{Chrome, LineTip};
+    use FloatId::{Announcement, Chrome, LineTip};
     let mut scene = Scene { still: r.exporting(), ..Scene::default() };
     let Some(screen) = r.screens.get(index) else { return scene };
     let (width, height) = screen.size();
@@ -347,6 +349,7 @@ pub fn overlay_scene(r: &Ruler, index: usize) -> Scene {
             // 绳子不跟着藏（见 `Ruler::line_screen`），停在上面的说明照常出
             scene.float_one(LineTip, clothesline::tip(r, index, screen).filter(|_| r.toast_text().is_none()));
             scene.float_one(Chrome, toolbar_model::chrome(r, index, screen));
+            scene.float_one(Announcement, toolbar_model::announcement(r, index, screen));
             scene.cursor = line_cursor(r, index, r.pointer.is_some_and(|p| p.screen == index)).unwrap_or(Cursor::Arrow);
         }
         return scene;
@@ -360,6 +363,7 @@ pub fn overlay_scene(r: &Ruler, index: usize) -> Scene {
             Placer::new((width, height), screen.top_safe, r.pointer.filter(|p| p.screen == index).map(|p| p.local));
         scene.float_one(FloatId::Loupe, loupe::loupe_prim(r, index, &mut placer, None));
         scene.float_one(Chrome, toolbar_model::chrome(r, index, screen));
+        scene.float_one(Announcement, toolbar_model::announcement(r, index, screen));
         scene.cursor = cursor(r, index, r.pointer.is_some_and(|p| p.screen == index));
         return scene;
     }
@@ -488,6 +492,7 @@ pub fn overlay_scene(r: &Ruler, index: usize) -> Scene {
         // toast 也可能让到绳子下面，说明等它说完再出
         scene.float_one(LineTip, clothesline::tip(r, index, screen).filter(|_| r.toast_text().is_none()));
         scene.float_one(Chrome, toolbar_model::chrome(r, index, screen));
+        scene.float_one(Announcement, toolbar_model::announcement(r, index, screen));
     }
     scene
 }
@@ -622,6 +627,11 @@ mod tests {
     use crate::ruler::{DesignState, Loupe, Pointer, loupe_pixels};
 
     const KEY: &str = "screen-0";
+
+    fn toast(text: &str) -> crate::ruler::Toast {
+        let until = std::time::Instant::now() + std::time::Duration::from_secs(3);
+        crate::ruler::Toast { text: text.into(), until, place: crate::ruler::ToastPlace::Toolbar }
+    }
 
     /// 一块 1512×982 的 Retina 屏，光标在屏中间。
     fn ruler() -> Ruler {
@@ -773,7 +783,7 @@ mod tests {
     #[test]
     fn the_scene_is_still_while_the_screenshot_is_taken() {
         let mut r = ruler();
-        r.toast = Some(("已复制".into(), std::time::Instant::now() + std::time::Duration::from_secs(3)));
+        r.toast = Some(toast("已复制"));
         let before = overlay_scene(&r, 0);
         assert!(!before.still && before.floats.iter().any(|f| f.id == FloatId::Chrome));
         r.start_export_for_test(0);
@@ -806,7 +816,7 @@ mod tests {
     fn a_hidden_overlay_drops_its_toast_while_the_screenshot_is_taken() {
         let mut r = ruler();
         r.visible = false;
-        r.toast = Some(("已截区域并复制".into(), std::time::Instant::now() + std::time::Duration::from_secs(3)));
+        r.toast = Some(toast("已截区域并复制"));
         let toast_drawn = |r: &Ruler| {
             overlay_scene(r, 0).prims.iter().any(|p| matches!(p, Prim::Label(l) if l.text == "已截区域并复制"))
         };
@@ -829,7 +839,7 @@ mod tests {
         let at = (label.x + label.w / 2.0, label.y + label.h / 2.0);
         r.handle(UiEvent::Down { screen: 0, at, clicks: 1, mods: mac::Mods::default() });
         assert_eq!(r.guides.all().count(), before, "没有放新线");
-        let toast = r.toast.as_ref().map(|(t, _)| t.clone()).unwrap_or_default();
+        let toast = r.toast.as_ref().map(|t| t.text.clone()).unwrap_or_default();
         assert!(toast.contains(&text), "{toast:?} 应提到复制的 {text:?}");
     }
 }

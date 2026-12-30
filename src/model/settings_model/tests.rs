@@ -370,3 +370,46 @@ fn only_the_folder_choice_is_marked_as_opening_a_dialog() {
         }
     }
 }
+
+#[test]
+fn the_version_row_follows_the_update() {
+    use crate::ruler::UpdateState;
+    let row = |state| crate::i18n::with_lang(crate::i18n::Lang::Zh, || status::version_row(&state));
+    let version = || "0.8.0".to_owned();
+    let idle = row(UpdateState::Idle);
+    assert_eq!((idle.value, idle.busy, idle.status), (Value::Button("检查更新"), false, None));
+
+    let loading = |done, total| row(UpdateState::Downloading { version: version(), done, total });
+    let (half, more) = (loading(1_900_000, Some(3_800_000)), loading(2_850_000, Some(3_800_000)));
+    assert!(half.busy);
+    let (half, more) = (half.status.unwrap(), more.status.unwrap());
+    assert_eq!((half.text.as_str(), half.progress), ("正在下载 0.8.0 · 1.9 / 3.8 MB", Some(0.5)));
+    assert_eq!(more.progress, Some(0.75));
+    assert_eq!(half.spoken, more.spoken, "数字在走时读屏不重复念");
+    let unknown = loading(0, None).status.unwrap();
+    assert_eq!((unknown.text.as_str(), unknown.progress), ("正在下载 0.8.0", Some(0.0)), "还没连上");
+    assert_eq!(loading(1_200_000, None).status.unwrap().text, "正在下载 0.8.0 · 1.2 MB", "服务器没说多大");
+
+    let failed = row(UpdateState::InstallFailed(version()));
+    assert_eq!((failed.value, failed.busy), (Value::Button("重试"), false));
+    assert!(failed.status.is_some_and(|s| s.warn && s.progress.is_none()));
+}
+
+#[test]
+fn what_a_row_did_is_written_on_that_row_until_settings_closes() {
+    let mut r = Ruler::new(Default::default(), None);
+    r.settings_opened(None);
+    let mut ui = SettingsUi::new(Page::About, OFF, None);
+    // 单测的可执行文件旁边没有许可文件
+    r.settings_action(&mut ui, SettingsAction::Edit(Key::Licenses, Edit::Press));
+    let status = |r: &Ruler, ui: &SettingsUi, key| {
+        let model = settings_model_for(r, ui);
+        let mut rows = model.sections.into_iter().flat_map(|s| s.rows);
+        rows.find(|(i, _)| i.key == key).and_then(|(_, row)| row.status)
+    };
+    assert!(status(&r, &ui, Key::Licenses).is_some_and(|s| s.warn));
+    assert!(status(&r, &ui, Key::Diagnostics).is_none(), "别的行没有");
+    assert!(r.toast_text().is_none(), "窗口在眼前，屏幕上不再说一遍");
+    r.settings_closed();
+    assert!(status(&r, &ui, Key::Licenses).is_none());
+}
