@@ -12,8 +12,8 @@ description = "macOS 屏幕参考线：透明置顶覆盖层，检查界面元�
 # 两个 crate 锁同一版本、不开任何 feature：默认的会带进 JS 引擎、wgpu、编辑器等，程序大 4 倍；
 # svg 会带进 resvg 和一套字体排版，而图标是画布上描的路径，用不到。
 # 也不用 `set_ui_sets` 登记 nsh-base 的整套组件：默认的核心部分（滚动条等）够用，没用到的组件才能从程序里去掉。
-nsh-core = { version = "=0.11.0", default-features = false }
-nsh-platform-macos = { version = "=0.11.0", default-features = false }
+nsh-core = { version = "=0.12.0", default-features = false }
+nsh-platform-macos = { version = "=0.12.0", default-features = false }
 # 主线程到 NSH 引擎的 watch 通道；版本跟 NSH 依赖树里的同一份
 tokio = { version = "1", features = ["sync"] }
 anyhow = "1"
