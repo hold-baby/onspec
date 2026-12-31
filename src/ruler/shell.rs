@@ -294,7 +294,7 @@ impl Ruler {
     /// 设置窗口、欢迎窗平时在覆盖层下面，参考线等能画在它们上面。两种情况要提到上面：
     /// 截图时特意打开的；被设计稿、钉图压住的，不然看不见也点不到（按着 ⌥ 放线时除外）。
     pub(super) fn sync_own_windows(&self) {
-        let lines = self.drag.is_some() || (self.alt_over_own_window() && self.placing_axis().is_some());
+        let lines = self.guide_grabbed() || (self.alt_over_own_window() && self.placing_axis().is_some());
         for window in self.own_windows() {
             let above = match &self.region {
                 Some(region) => region.own_on_top,
@@ -401,6 +401,7 @@ impl Ruler {
         if !old.guides_locked && self.settings.guides_locked {
             self.selected = None;
             self.drag = None;
+            self.gap_labels = Default::default();
         }
         // 刚放的线是选中的蓝色：放下它，才看得到换成了什么颜色
         if old.guide_color != self.settings.guide_color {

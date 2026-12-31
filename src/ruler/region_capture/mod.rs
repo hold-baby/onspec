@@ -360,6 +360,7 @@ impl Ruler {
         self.loupe_lock = None;
         self.placement = None;
         self.hover = None;
+        self.gap_labels.hover = None;
         // 之前选中的线不带进来：截图里的 ⌫、方向键只管在截图里选中的
         self.selected = None;
         let was_visible = std::mem::replace(&mut self.visible, true);
@@ -487,6 +488,7 @@ impl Ruler {
         if let Some(state) = self.region.take() {
             self.placement = None;
             self.hover = None;
+            self.gap_labels.hover = None;
             // 截图里选中的线放下：截进图里的是平常的红线，不是选中的蓝线
             self.selected = None;
             if let Some(before) = state.guides_before {
@@ -526,7 +528,9 @@ impl Ruler {
         }
         let region = self.sample_around_pointer();
         self.refresh_targets(region.as_ref());
-        if let Some(id) = self.hover {
+        if self.press_gap_label(screen, local) {
+            self.annotate.selected = None;
+        } else if let Some(id) = self.hover {
             self.annotate.selected = None;
             self.press_guide(id, local, double);
             self.placement = None;
@@ -886,7 +890,7 @@ impl Ruler {
     pub fn region_cursor(&self, index: usize) -> Option<Cursor> {
         let state = self.region.as_ref()?;
         // 正放线、拖线：光标交给参考线（见 `scene::cursor`）
-        if self.drag.is_some() || self.hover.is_some() || self.placement.is_some() {
+        if self.guide_grabbed() || self.gap_hover().is_some() || self.hover.is_some() || self.placement.is_some() {
             return None;
         }
         if let Some(Phase::Selected { screen, rect, grab, .. }) = self.region_phase()

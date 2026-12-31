@@ -103,6 +103,7 @@ impl Ruler {
         self.forget_annotation_edit();
         self.selected = None;
         self.drag = None;
+        self.gap_labels = Default::default();
         // 拖框途中撤销：不放弃拖动的话，下一个 tick 又把框摆回拖动位置，撤销等于没做
         self.box_tool.edit = None;
         self.hover = None;

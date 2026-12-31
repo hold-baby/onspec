@@ -256,7 +256,7 @@ mod tests {
     use crate::model::guides::Axis;
 
     fn guide(display: &str, pos: f32) -> SavedGuide {
-        SavedGuide { display: display.into(), axis: Axis::Vertical, pos, window: None }
+        SavedGuide { display: display.into(), axis: Axis::Vertical, pos, window: None, gap_at: None }
     }
 
     fn take_reply(r: &mut Ruler) -> crate::host::Reply {
@@ -333,7 +333,7 @@ mod tests {
 
     #[test]
     fn guides_moved_to_a_smaller_screen_are_clamped() {
-        let g = |axis, pos| SavedGuide { display: "a".into(), axis, pos, window: None };
+        let g = |axis, pos| SavedGuide { display: "a".into(), axis, pos, window: None, gap_at: None };
         let out = clamp_into(vec![g(Axis::Vertical, 2500.0), g(Axis::Horizontal, -3.0)], &[("a", (1512.0, 982.0))]);
         assert_eq!(out.iter().map(|g| g.pos).collect::<Vec<_>>(), vec![1511.0, 0.0]);
     }

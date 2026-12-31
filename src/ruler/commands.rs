@@ -344,6 +344,7 @@ impl Ruler {
                 // 锁定前选中的线也不能再被删除或微调
                 self.selected = None;
                 self.drag = None;
+                self.gap_labels = Default::default();
                 self.mark_dirty();
                 self.toast(if self.settings.guides_locked {
                     crate::tr!("参考线已锁定：不能拖动或删除", "Guides locked: they can't be dragged or deleted")
@@ -441,6 +442,7 @@ impl Ruler {
         }
         self.placement = None;
         self.hover = None;
+        self.gap_labels.hover = None;
         self.sync_keys();
         log::info!("工具：{}", tool.name().zh);
         self.touch();

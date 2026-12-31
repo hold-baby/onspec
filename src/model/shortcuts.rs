@@ -646,8 +646,8 @@ pub const REFERENCE: &[(T, T)] = &[
     (
         T::new("放线", "Place"),
         T::new(
-            "单击放线（按住 ⇧ 反向） · 拖动线移动 · 双击或右键删除 · 选中后 ←↑↓→ 微调 1pt（⇧ 10pt） · ⌫ 删除选中",
-            "Click to place a guide (hold ⇧ for the other axis) · drag a guide to move it · double-click or right-click to delete · when selected, ←↑↓→ nudge 1pt (⇧ 10pt) · ⌫ deletes",
+            "单击放线（按住 ⇧ 反向），和相邻线的距离标在单击处 · 拖动距离的数字沿线挪开，单击复制 · 拖动线移动 · 双击或右键删除 · 选中后 ←↑↓→ 微调 1pt（⇧ 10pt） · ⌫ 删除选中",
+            "Click to place a guide (hold ⇧ for the other axis); its distance to the next guide shows where you clicked · drag that number along the guide, or click it to copy · drag a guide to move it · double-click or right-click to delete · when selected, ←↑↓→ nudge 1pt (⇧ 10pt) · ⌫ deletes",
         ),
     ),
     (
