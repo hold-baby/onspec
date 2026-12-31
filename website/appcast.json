@@ -1,9 +1,9 @@
 {
-  "version": "0.1.5",
+  "version": "0.1.6",
   "url": "https://hold-baby.github.io/onspec/download",
   "sha256": {
-    "apple-silicon": "cf37c831a6796e5c3861832e1501d2a2cd9a92d2af2d814e1e7def3ec3eb1fab",
-    "intel": "3106615c581086d2e14fa84653bff6af3ba167424b211532c90dc442176c403f"
+    "apple-silicon": "86a731765c0075b722d5537d8d57f0d6b7b81c93c3c5e3a03d41d45ee755e94a",
+    "intel": "6f8a46d2caa020dd1924d62aa3c9882ca87fc465471233aebdd32dd5b922ba6b"
   },
   "notes": {
     "zh": "更新时能看到下载和安装进度；自动清理更新中断留下的磁盘映像。",
