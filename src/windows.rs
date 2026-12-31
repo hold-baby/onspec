@@ -36,9 +36,9 @@ use crate::ui::toolbar::{ToolbarProps, ToolbarRoot};
 use crate::ui::welcome::{WelcomeProps, WelcomeRoot};
 use crate::{model::toolbar_model, platform::line_window::LineWindow, platform::mac};
 
-/// 设置窗的默认尺寸（逻辑点）：每一页都不用滚动。最长的是英文的「测量」页，内容 788，加上顶上一条 52；
-/// 打开网格后多出几行，那时才滚动。加了设置项要重新量。
-const SETTINGS_SIZE: (f64, f64) = (780.0, 840.0);
+/// 设置窗的默认尺寸（逻辑点）：宽高是黄金比例。高度取「通用」页下载更新时的内容 642 加上顶上一条 52，再凑整，
+/// 除了「测量」页（内容 769）都不用滚动；「测量」也要放下的话宽要 1328，太大。加了设置项要重新量。
+const SETTINGS_SIZE: (f64, f64) = (1126.0, 696.0);
 /// 设置窗最小能调到多小：再窄，英文界面的「长度缩放」会和说明叠在一起，「取色格式」会被切掉。
 const SETTINGS_MIN: (f64, f64) = (700.0, 480.0);
 /// 欢迎窗的高度只是刚开窗时用的，量好内容就换掉（`WindowEvent::WelcomeHeight`）。
@@ -723,11 +723,12 @@ mod tests {
     fn settings_window_opens_centered_at_the_size_the_user_left_it() {
         let rect = |x, y, w, h| mac::Rect { x, y, w, h };
         let area = rect(0.0, 38.0, 1512.0, 944.0);
-        assert_eq!(settings_frame(area, None), rect(366.0, 90.0, 780.0, 840.0), "没调过：默认大小");
+        assert_eq!(settings_frame(area, None), rect(193.0, 162.0, 1126.0, 696.0), "没调过：默认大小");
+        assert!((SETTINGS_SIZE.0 / SETTINGS_SIZE.1 - 1.618).abs() < 0.001, "默认是黄金比例");
         assert_eq!(settings_frame(area, Some((900.0, 600.0))), rect(306.0, 210.0, 900.0, 600.0), "照上次的大小");
         assert_eq!(settings_frame(area, Some((10.0, 10.0))), rect(406.0, 270.0, 700.0, 480.0), "存档写错：不小于最小");
-        let small = rect(0.0, 25.0, 1280.0, 700.0);
-        assert_eq!(settings_frame(small, None), rect(250.0, 25.0, 780.0, 700.0), "屏幕矮：占满高度，里面滚动");
+        let small = rect(0.0, 25.0, 1280.0, 600.0);
+        assert_eq!(settings_frame(small, None), rect(77.0, 25.0, 1126.0, 600.0), "屏幕矮：占满高度，里面滚动");
         assert_eq!(settings_frame(small, Some((3000.0, 2000.0))), small, "上次在大屏上调的：不伸出屏幕");
     }
 
