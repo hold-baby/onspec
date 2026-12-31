@@ -377,14 +377,17 @@ fn about_header(model: &SettingsModel) -> AnyElement {
         .pt(px(6.0))
         .pb(px(18.0))
         .child(label(model.version.clone(), 20.0, TEXT).font_weight(FontWeight::BOLD))
-        .child(label(
-            crate::tr!(
-                "屏幕上的参考线、标尺和截图标注，给对稿和像素验收用。",
-                "Guides, rulers and annotated captures on your screen — for checking a build against the design."
-            ),
-            12.0,
-            SECONDARY,
-        ))
+        .child(
+            label(
+                crate::tr!(
+                    "屏幕上的参考线、标尺和截图标注，给对稿和像素验收用。",
+                    "Guides, rulers and annotated captures on your screen — for checking a build against the design."
+                ),
+                12.0,
+                SECONDARY,
+            )
+            .text_center(),
+        )
         .into_element()
 }
 

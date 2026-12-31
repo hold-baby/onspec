@@ -633,17 +633,22 @@ pub(crate) fn hand_front_back(previous: Option<Retained<objc2_app_kit::NSRunning
 /// 设置窗口：层级见 `OWN_WINDOW_LEVEL`；应用转到后台时自动隐藏，免得一直压在别的应用上面（再打开设置时随应用激活重新出现）。
 ///
 /// 标题栏透明、内容铺满整个窗口：红绿灯落在侧栏顶上，页名由内容自己画在右侧顶部。
-pub fn configure_settings_window(ns_window: &NSWindow) {
+/// 能调大小，最小到 `min`；绿色按钮只放大窗口，不进全屏。
+pub fn configure_settings_window(ns_window: &NSWindow, min: (f64, f64)) {
     use objc2_app_kit::{NSTitlebarSeparatorStyle, NSToolbar, NSWindowTitleVisibility, NSWindowToolbarStyle};
     ns_window.setLevel(OWN_WINDOW_LEVEL);
     ns_window.setHidesOnDeactivate(true);
-    ns_window.setStyleMask(ns_window.styleMask() | NSWindowStyleMask::FullSizeContentView);
+    ns_window
+        .setStyleMask(ns_window.styleMask() | NSWindowStyleMask::FullSizeContentView | NSWindowStyleMask::Resizable);
+    ns_window.setCollectionBehavior(ns_window.collectionBehavior() | NSWindowCollectionBehavior::FullScreenNone);
     ns_window.setTitleVisibility(NSWindowTitleVisibility::Hidden);
     // 一条空的统一工具栏把标题栏撑到 52pt，红绿灯落在这条正中，和右侧的页名对齐
     let toolbar = NSToolbar::new(objc2::MainThreadOnly::mtm(ns_window));
     ns_window.setToolbar(Some(&toolbar));
     ns_window.setToolbarStyle(NSWindowToolbarStyle::Unified);
     ns_window.setTitlebarSeparatorStyle(NSTitlebarSeparatorStyle::None);
+    // 内容铺满整窗，内容多大窗口就多大；`setMinSize` 会把上面加高的标题栏多算一次（实测多 24）
+    ns_window.setContentMinSize(NSSize::new(min.0, min.1));
 }
 
 /// 欢迎窗：层级同设置窗口，但切到「系统设置」去授权时不能自己藏起来，
