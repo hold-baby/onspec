@@ -15,7 +15,7 @@ use std::ops::Range;
 
 use crate::model::geom::{Cursor, Rect};
 use crate::model::grid;
-use crate::model::guides::Axis;
+use crate::model::guides::{Axis, GUIDE_COLORS};
 use crate::model::images::Image;
 use crate::model::labels::{LABEL_H, Placer, around_cursor, estimate_width};
 use crate::model::toolbar_model;
@@ -252,13 +252,18 @@ impl Scene {
     }
 }
 
-const LINE: Color = Color::rgb(0xFF2D55);
-const LINE_HALO: Color = Color::rgba(0xFF2D5545);
+/// 悬停、拖动时线两侧的光晕，和还没放下的预览线：颜色随参考线，只是淡一些。
+const HALO_ALPHA: u32 = 0x45;
+const PREVIEW_ALPHA: u32 = 0xB0;
 const SELECTED: Color = Color::rgb(0x0A84FF);
-const PREVIEW: Color = Color::rgba(0xFF2D55B0);
 const SNAPPED: Color = Color::rgb(0x30D158);
 const ALIGNED: Color = Color::rgba(0x30D158C0);
 const MISALIGNED: Color = Color::rgba(0xFF9F0AE0);
+
+/// 参考线眼下的颜色（0xRRGGBB）。
+pub(crate) fn guide_color(r: &Ruler) -> u32 {
+    GUIDE_COLORS[r.settings.guide_color]
+}
 
 /// 标签配色。中性标签按背后亮度在深 / 浅两套之间切换（自动对比）。
 #[derive(Clone, Copy)]
@@ -382,10 +387,16 @@ pub fn overlay_scene(r: &Ruler, index: usize) -> Scene {
     let under = line_at.map(|b| b.y + b.h + 6.0);
     let (mut lines, mut labels) = (Vec::new(), Vec::new());
 
+    let ink = guide_color(r);
     // 光标处正在放 / 拖的线
     let mut active: Option<(Axis, f32, bool)> = None;
     if let Some(p) = r.placement.filter(|p| p.screen == index && !quiet) {
-        lines.push(line(p.axis, p.pos, hair, if p.snapped { SNAPPED } else { PREVIEW }));
+        lines.push(line(
+            p.axis,
+            p.pos,
+            hair,
+            if p.snapped { SNAPPED } else { Color::rgba((ink << 8) | PREVIEW_ALPHA) },
+        ));
         active = Some((p.axis, p.pos, p.snapped));
     } else if let Some(g) = r.drag.and_then(|id| r.guides.get(id)).filter(|g| g.display == screen.key) {
         active = Some((g.axis, g.pos, false));
@@ -432,9 +443,9 @@ pub fn overlay_scene(r: &Ruler, index: usize) -> Scene {
     for guide in r.guides.on_display(&screen.key) {
         let selected = r.selected == Some(guide.id);
         if !quiet && (r.hover == Some(guide.id) || r.drag == Some(guide.id)) {
-            lines.push(line(guide.axis, guide.pos - 2.0, 4.0 + hair, LINE_HALO));
+            lines.push(line(guide.axis, guide.pos - 2.0, 4.0 + hair, Color::rgba((ink << 8) | HALO_ALPHA)));
         }
-        lines.push(line(guide.axis, guide.pos, hair, if selected { SELECTED } else { LINE }));
+        lines.push(line(guide.axis, guide.pos, hair, if selected { SELECTED } else { Color::rgb(ink) }));
         let bound = if guide.anchor.is_some() { crate::tr!(" · 随窗口", " · follows window") } else { "" };
         let text = format!("{} {}{bound}", guide.axis.label(), len(guide.pos));
         let pos = guide.pos;
@@ -660,6 +671,33 @@ mod tests {
         assert_eq!(labels.len(), 1, "{labels:?}");
         assert!(labels[0].text.starts_with("x "), "{}", labels[0].text);
         assert_eq!((labels[0].bg, labels[0].x), (BLUE.bg, 304.0), "选中的线用蓝标签，贴在线右侧");
+    }
+
+    #[test]
+    fn every_guide_and_the_preview_follow_the_chosen_color() {
+        let mut r = ruler();
+        r.guides.add(KEY, Axis::Vertical, 300.0);
+        r.placement = Some(crate::ruler::Placement { screen: 0, axis: Axis::Vertical, pos: 700.0, snapped: false });
+        let color_at = |r: &Ruler, at: f32| {
+            overlay_scene(r, 0).prims.iter().find_map(|p| match p {
+                Prim::Line { pos, color, .. } if *pos == at => Some(*color),
+                _ => None,
+            })
+        };
+        assert_eq!(color_at(&r, 300.0), Some(Color::rgb(0xFF2D55)), "默认还是红的");
+        r.settings.guide_color = 1;
+        assert_eq!(color_at(&r, 300.0), Some(Color::rgb(0xFFCC00)), "放好的线");
+        assert_eq!(color_at(&r, 700.0), Some(Color::rgba(0xFFCC00B0)), "预览线同色，淡一些");
+        r.placement.as_mut().unwrap().snapped = true;
+        assert_eq!(color_at(&r, 700.0), Some(SNAPPED), "吸附仍是绿的");
+        // 状态色不能拿来当参考线的颜色
+        for state in [SELECTED, SNAPPED, ALIGNED, MISALIGNED] {
+            let same = |c: &u32| {
+                let c = Color::rgb(*c);
+                (c.r, c.g, c.b) == (state.r, state.g, state.b)
+            };
+            assert!(!GUIDE_COLORS.iter().any(same));
+        }
     }
 
     #[test]

@@ -183,9 +183,19 @@ fn model_slot(slot: Slot, r: &Ruler) -> ToolbarSlot {
             // 标注工具另有常驻直达键
             let hint = match tool {
                 Tool::Annotate => format!("{}  {} / ⌃⌥A", tool.label(), tool.key()),
+                Tool::Vertical | Tool::Horizontal => crate::trf!(
+                    "{}  {} · 右键换参考线颜色",
+                    "{}  {} · Right-click to change the guide color",
+                    tool.label(),
+                    tool.key()
+                ),
                 _ => format!("{}  {}", tool.label(), tool.key()),
             };
-            mk(icon, &hint, ToolbarAction::Run(Command::SelectTool(tool)), r.visible && r.tool == tool)
+            let line = matches!(tool, Tool::Vertical | Tool::Horizontal);
+            ToolbarButton {
+                secondary: line.then_some(ToolbarAction::CycleGuideColor),
+                ..mk(icon, &hint, ToolbarAction::Run(Command::SelectTool(tool)), r.visible && r.tool == tool)
+            }
         }
         Slot::Unit => ToolbarButton {
             face: Face::Text(r.unit().label().to_owned()),

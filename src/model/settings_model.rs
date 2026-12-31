@@ -13,8 +13,9 @@ use std::collections::BTreeMap;
 use status::RowStatus;
 
 use crate::i18n::{LanguagePref, T};
-use crate::model::annotation::{COLORS, WIDTHS};
+use crate::model::annotation::{COLOR_NAMES, COLORS, WIDTHS};
 use crate::model::grid::Grid;
+use crate::model::guides::{GUIDE_COLOR_NAMES, GUIDE_COLORS};
 use crate::model::measure::{LengthScale, Unit};
 use crate::model::shortcuts::{ACTIONS, Bindings, Group, Recorded};
 use crate::model::store::Settings;
@@ -30,6 +31,8 @@ pub enum Key {
     LengthScale,
     Snap,
     GuidesLocked,
+    OptionGuides,
+    GuideColor,
     LoupeOn,
     LoupePosition,
     LoupeZoom,
@@ -68,8 +71,11 @@ pub enum Control {
     Toggle,
     /// 分段按钮，值是选项序号。
     Choice(&'static [T]),
-    /// 一排色点，值是颜色序号。
-    Swatches(&'static [u32]),
+    /// 一排色点，值是颜色序号；`names` 和 `colors` 一一对应，给读屏念。
+    Swatches {
+        colors: &'static [u32],
+        names: &'static [T],
+    },
     /// 一个按钮，字在 `Value::Button` 里（会随状态变）。
     Button,
     /// − 值 + ；按住 ⇧ 点一次走 10 步。
@@ -155,6 +161,33 @@ pub const ITEMS: &[Item] = &[
         Control::Choice(LENGTH_LABELS),
     ),
     item(
+        Key::Snap,
+        GUIDES,
+        T::new("吸附到边缘（按住 ⌘ 临时取反）", "Snap to edges (hold ⌘ to toggle temporarily)"),
+        Control::Toggle,
+    ),
+    item(
+        Key::GuidesLocked,
+        GUIDES,
+        T::new("锁定参考线（锁定后不会被拖动或清空）", "Lock guides (locked guides can't be moved or cleared)"),
+        Control::Toggle,
+    ),
+    item(
+        Key::OptionGuides,
+        GUIDES,
+        T::new(
+            "按住 ⌥ 放参考线（关掉后 ⌥ 留给别的应用，截图时仍能放）",
+            "Hold ⌥ to place guides (off leaves ⌥ to other apps; captures still use it)",
+        ),
+        Control::Toggle,
+    ),
+    item(
+        Key::GuideColor,
+        GUIDES,
+        T::new("颜色（右键工具栏的竖线、横线按钮也能换）", "Color (or right-click a guide tool in the toolbar)"),
+        Control::Swatches { colors: &GUIDE_COLORS, names: &GUIDE_COLOR_NAMES },
+    ),
+    item(
         Key::LoupeOn,
         LOUPE,
         T::new(
@@ -180,18 +213,6 @@ pub const ITEMS: &[Item] = &[
         LOUPE,
         T::new("取色格式（⇧C 切换）", "Color format (⇧C to cycle)"),
         Control::Choice(COLOR_LABELS),
-    ),
-    item(
-        Key::Snap,
-        GUIDES,
-        T::new("吸附到边缘（按住 ⌘ 临时取反）", "Snap to edges (hold ⌘ to toggle temporarily)"),
-        Control::Toggle,
-    ),
-    item(
-        Key::GuidesLocked,
-        GUIDES,
-        T::new("锁定参考线（锁定后不会被拖动或清空）", "Lock guides (locked guides can't be moved or cleared)"),
-        Control::Toggle,
     ),
     item(
         Key::GridKind,
@@ -262,7 +283,12 @@ pub const ITEMS: &[Item] = &[
         T::new("位置（拖绳子就能挪，也能拖到别的屏）", "Position (drag the rope, even to another display)"),
         Control::Button,
     ),
-    item(Key::AnnotateColor, ANNOTATE, T::new("颜色", "Color"), Control::Swatches(&COLORS)),
+    item(
+        Key::AnnotateColor,
+        ANNOTATE,
+        T::new("颜色", "Color"),
+        Control::Swatches { colors: &COLORS, names: &COLOR_NAMES },
+    ),
     item(
         Key::AnnotateWeight,
         ANNOTATE,
@@ -390,6 +416,8 @@ pub fn row(key: Key, s: &Settings, system: &SystemState) -> Option<Row> {
         (Key::ColorFormat, _) => index(ColorFormat::ALL.iter().position(|f| *f == s.color_format)),
         (Key::Snap, _) => Some(Row::new(Value::Bool(s.snap))),
         (Key::GuidesLocked, _) => Some(Row::new(Value::Bool(s.guides_locked))),
+        (Key::OptionGuides, _) => Some(Row::new(Value::Bool(s.option_guides))),
+        (Key::GuideColor, _) => index(Some(s.guide_color)),
         (Key::LoupeOn, _) => Some(Row::new(Value::Bool(s.loupe_on()))),
         // 关着时位置、倍率不起作用：变灰，不藏，免得开关时下面的行跳动
         (Key::LoupePosition, _) => {
@@ -528,6 +556,8 @@ pub fn apply(key: Key, s: &Settings, system: &SystemState, edit: Edit) -> (Setti
         }
         (Key::Snap, Edit::Toggle) => out.snap = !s.snap,
         (Key::GuidesLocked, Edit::Toggle) => out.guides_locked = !s.guides_locked,
+        (Key::OptionGuides, Edit::Toggle) => out.option_guides = !s.option_guides,
+        (Key::GuideColor, Edit::Pick(i)) if i < GUIDE_COLORS.len() => out.guide_color = i,
         (Key::LoupeOn, Edit::Toggle) => out.set_loupe_on(!s.loupe_on()),
         (Key::LoupePosition, Edit::Pick(i)) => out.set_loupe_docked(i == 1),
         (Key::LoupeZoom, Edit::Pick(i)) => out.loupe_zoom = ZOOMS.get(i).copied().unwrap_or(s.loupe_zoom),

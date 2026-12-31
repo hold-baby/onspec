@@ -674,8 +674,8 @@ pub const REFERENCE: &[(T, T)] = &[
     (
         T::new("指针工具", "Pointer"),
         T::new(
-            "下层应用照常用 · 按住 ⌥ 临时放线（钉着图时也行） · 贴着线可直接拖动",
-            "Apps underneath work as usual · hold ⌥ to place a guide (also with an image pinned) · drag a guide by grabbing it right on the line",
+            "下层应用照常用 · 按住 ⌥ 临时放线（钉着图时也行，可在设置 › 测量里关掉） · 贴着线可直接拖动",
+            "Apps underneath work as usual · hold ⌥ to place a guide (also with an image pinned; can be turned off in Settings › Measurement) · drag a guide by grabbing it right on the line",
         ),
     ),
     (

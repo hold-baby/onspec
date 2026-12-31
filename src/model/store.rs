@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use crate::i18n::LanguagePref;
 use crate::model::annotation::{COLORS, WIDTHS};
 use crate::model::grid::Grid;
-use crate::model::guides::SavedGuide;
+use crate::model::guides::{GUIDE_COLORS, SavedGuide};
 use crate::model::measure::{LengthScale, Unit};
 use crate::platform::color::ColorFormat;
 use crate::platform::export::ExportTarget;
@@ -71,6 +71,10 @@ pub struct Settings {
     pub loupe_docked: bool,
     pub loupe_zoom: u8,
     pub guides_locked: bool,
+    /// 在指针、设计稿叠加工具下按住 ⌥ 临时放线；关掉后 ⌥ 留给下面的应用。截图模式里不看这一项。
+    pub option_guides: bool,
+    /// 参考线的颜色（`guides::GUIDE_COLORS` 的序号）。
+    pub guide_color: usize,
     /// 工具栏左上角（全局坐标，逻辑点）；None 表示还没放过，用默认位置。
     pub toolbar_at: Option<(f64, f64)>,
     pub toolbar_vertical: bool,
@@ -143,6 +147,8 @@ impl Default for Settings {
             loupe_docked: false,
             loupe_zoom: 16,
             guides_locked: false,
+            option_guides: true,
+            guide_color: 0,
             toolbar_at: None,
             toolbar_vertical: false,
             toolbar_collapsed: false,
@@ -277,6 +283,9 @@ fn parse(text: &str) -> serde_json::Result<Saved> {
     settings.loupe_docked |= settings.loupe == LoupeMode::Docked;
     if settings.annotate_color >= COLORS.len() {
         settings.annotate_color = 0;
+    }
+    if settings.guide_color >= GUIDE_COLORS.len() {
+        settings.guide_color = 0;
     }
     if settings.annotate_weight >= WIDTHS.len() {
         settings.annotate_weight = 0;
@@ -492,6 +501,17 @@ mod tests {
         assert_eq!(bad.settings.length_scale, LengthScale::default());
         let old = parse(r#"{"version":1,"guides":[],"settings":{"unit":"px"}}"#).unwrap();
         assert_eq!(old.settings.length_scale, LengthScale::default(), "旧存档没有这项：不缩放");
+    }
+
+    #[test]
+    fn guide_color_and_option_switch_round_trip_and_old_files_keep_the_defaults() {
+        let settings = Settings { guide_color: 2, option_guides: false, ..Settings::default() };
+        let text = serde_json::json!({ "version": 1, "settings": settings }).to_string();
+        assert_eq!(parse(&text).unwrap().settings, settings);
+        let old = parse(r#"{"version":1,"settings":{"snap":false}}"#).unwrap().settings;
+        assert_eq!((old.guide_color, old.option_guides), (0, true));
+        let bad = parse(r#"{"version":1,"settings":{"guide_color":99}}"#).unwrap().settings;
+        assert_eq!(bad.guide_color, 0, "越界的回到默认，画线时才不会崩");
     }
 
     #[test]

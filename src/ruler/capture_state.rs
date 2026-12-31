@@ -203,7 +203,7 @@ impl Ruler {
             loupe: self.settings.loupe_on(),
             locked: self.loupe_lock.is_some(),
             snapping: self.settings.snap != self.mods.cmd,
-            alt: self.mods.alt,
+            alt: self.option_places(),
             ctrl: self.mods.ctrl,
             dragging: self.drag.is_some(),
             box_active: self.box_tool.start.is_some() || self.box_tool.edit.is_some(),

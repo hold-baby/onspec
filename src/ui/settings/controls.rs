@@ -8,8 +8,8 @@ use nsh_core::prelude::*;
 use nsh_core::{AccessibilityActionDef, AccessibilityValue};
 
 use super::Act;
+use crate::i18n::T;
 use crate::model::settings_model::{Edit, Key, SettingsAction};
-use crate::scene::annotate::color_name;
 use crate::ui::kit::{
     self, ACCENT, Arrow, BUTTON, BUTTON_HOVER, BUTTON_PRESSED, FIELD, FIELD_BORDER, ON_PRIMARY, PRIMARY, SECONDARY,
     SEGMENT_HOVER, SEGMENT_ON, SEGMENT_TEXT, SEGMENT_TRACK, TEXT, TOGGLE_OFF, arrow_group, emphasized, label,
@@ -98,11 +98,11 @@ pub fn toggle(key: Key, name: &str, on: bool, enabled: bool, act: &Act) -> AnyEl
 }
 
 /// 一排色点，选中的外面多一圈。
-pub fn swatches(key: Key, name: &str, colors: &'static [u32], selected: usize, act: &Act) -> AnyElement {
+pub fn swatches(key: Key, name: &str, colors: &[u32], names: &[T], selected: usize, act: &Act) -> AnyElement {
     let pick = move |i| SettingsAction::Edit(key, Edit::Pick(i));
     let mut group = row().flex_shrink_0().items_center().gap(px(4.0)).rounded(px(12.0));
     let at = element_ref();
-    for (i, color) in colors.iter().enumerate() {
+    for (i, (color, color_name)) in colors.iter().zip(names).enumerate() {
         let on = i == selected;
         // 选中的圈从色点那么大撑开，取消时缩回去
         let ring = view()
@@ -120,7 +120,7 @@ pub fn swatches(key: Key, name: &str, colors: &'static [u32], selected: usize, a
             view().w(px(16.0)).h(px(16.0)).rounded_full().bg(rgb(*color)).border_1().border_color(rgba(0xFFFFFF40));
         let cell = row().w(px(24.0)).h(px(24.0)).items_center().justify_center().child(ring).child(dot);
         let cell = if on { cell.element_ref(&at) } else { cell };
-        group = group.child(choice(cell, color_name(i), on, Some(pick(i)), act));
+        group = group.child(choice(cell, color_name.get(), on, Some(pick(i)), act));
     }
     let actions = (0..colors.len()).map(|i| Some(pick(i))).collect();
     choice_group(group, name, actions, Some((selected, at)), act).into_element()

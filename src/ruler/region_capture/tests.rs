@@ -346,6 +346,15 @@ fn wheel_while_drawing_changes_style_as_one_undo_step() {
     assert_eq!((a.weight, a.opacity, a.radius), (0, 1.0, 0.0), "连着滚的算一步");
 }
 
+/// 截图时下面的应用收不到鼠标，⌥ 没有别的用处：开关关了也照常放线。
+#[test]
+fn option_click_places_a_guide_while_capturing_even_when_turned_off() {
+    let mut r = capturing();
+    r.settings.option_guides = false;
+    alt_click(&mut r, (50.0, 30.0));
+    assert_eq!(guides(&r), [50.0]);
+}
+
 /// 按着 ⌥ 在 `at` 按下，再松开。
 fn alt_click(r: &mut Ruler, at: (f32, f32)) {
     r.pointer = Some(Pointer { screen: 0, local: at });
