@@ -36,8 +36,11 @@ use crate::ui::toolbar::{ToolbarProps, ToolbarRoot};
 use crate::ui::welcome::{WelcomeProps, WelcomeRoot};
 use crate::{model::toolbar_model, platform::line_window::LineWindow, platform::mac};
 
-/// 设置窗、欢迎窗的尺寸（逻辑点）。
-const SETTINGS_SIZE: (f64, f64) = (780.0, 620.0);
+/// 设置窗的默认尺寸（逻辑点）：每一页都不用滚动。最长的是英文的「测量」页，内容 788，加上顶上一条 52；
+/// 打开网格后多出几行，那时才滚动。加了设置项要重新量。
+const SETTINGS_SIZE: (f64, f64) = (780.0, 840.0);
+/// 设置窗最小能调到多小：再窄，英文界面的「长度缩放」会和说明叠在一起，「取色格式」会被切掉。
+const SETTINGS_MIN: (f64, f64) = (700.0, 480.0);
 /// 欢迎窗的高度只是刚开窗时用的，量好内容就换掉（`WindowEvent::WelcomeHeight`）。
 const WELCOME_SIZE: (f64, f64) = (460.0, 500.0);
 
@@ -50,6 +53,8 @@ pub enum WindowEvent {
     WelcomeFocus(bool),
     /// 欢迎窗的内容有多高（逻辑点，不含标题栏）：没授权、换语言时行数不同，窗口跟着变。
     WelcomeHeight(f32),
+    /// 设置窗的大小变了（拖边角、放大）。
+    SettingsResized,
 }
 
 /// 有标题栏的两个窗口。
@@ -108,10 +113,18 @@ define_class!(
             false
         }
 
-        /// 两个窗口都不能调大小。NSH 的拖动区双击时会照样让窗口缩放（窗口会跳一下位置），在这里拦下。
+        /// 欢迎窗不能调大小。NSH 的拖动区双击时会照样让窗口缩放（窗口会跳一下位置），在这里拦下。
         #[unsafe(method(windowShouldZoom:toFrame:))]
         fn should_zoom(&self, _: &NSWindow, _: NSRect) -> bool {
-            false
+            self.ivars().win == Win::Settings
+        }
+
+        #[unsafe(method(windowDidResize:))]
+        fn did_resize(&self, _: &NSNotification) {
+            let ivars = self.ivars();
+            if ivars.win == Win::Settings {
+                ivars.events.window(WindowEvent::SettingsResized);
+            }
         }
 
         #[unsafe(method(windowDidBecomeKey:))]
@@ -168,7 +181,7 @@ impl Hosted {
         Self::host(mtm, window, feed, root, true)
     }
 
-    /// 带标题栏、可关闭、不可调大小的普通窗口，屏幕居中，不透明深色底。
+    /// 带标题栏、可关闭的普通窗口，屏幕居中，不透明深色底。
     fn titled(mtm: MainThreadMarker, win: Win, size: (f64, f64), feed: Feed, root: impl FnOnce(u32) -> Root) -> Self {
         // SAFETY：主线程上新建窗口，参数都是普通值；释放由 Hosted 管（`setReleasedWhenClosed(false)`）。
         let window = unsafe {
@@ -229,6 +242,12 @@ impl Hosted {
     }
 }
 
+/// 窗口外框的宽、高。
+fn window_size(window: &NSWindow) -> (f64, f64) {
+    let frame = mac::window_frame(window);
+    (frame.w, frame.h)
+}
+
 /// 开着的设置窗。
 struct SettingsWindow {
     hosted: Hosted,
@@ -237,6 +256,8 @@ struct SettingsWindow {
     frame: watch::Sender<Arc<SettingsFrame>>,
     /// 上次查授权时的 `Ruler::permission_grants`。
     grants: u64,
+    /// 上次看到的大小：和它不一样才是用户调过。
+    size: (f64, f64),
 }
 
 /// 开着的欢迎窗。
@@ -276,6 +297,14 @@ fn fitted(now: mac::Rect, h: f64, area: mac::Rect, centered: bool) -> mac::Rect 
     let h = h.min(area.h);
     let y = if centered { now.y + ((now.h - h) / 2.0).round() } else { now.y };
     mac::Rect { y: y.min(area.y + area.h - h).max(area.y), h, ..now }
+}
+
+/// 设置窗打开时放在哪：`area` 正中，用户调过大小就照那么大（`saved`）；屏幕放不下就缩到放得下。
+fn settings_frame(area: mac::Rect, saved: Option<(f64, f64)>) -> mac::Rect {
+    let (w, h) = saved.unwrap_or(SETTINGS_SIZE);
+    let (w, h) = (w.max(SETTINGS_MIN.0).min(area.w), h.max(SETTINGS_MIN.1).min(area.h));
+    let middle = |from: f64, room: f64| from + (room / 2.0).round();
+    mac::Rect { x: middle(area.x, area.w - w), y: middle(area.y, area.h - h), w, h }
 }
 
 /// 切走时降到普通层级，保持窗口可见；从系统设置等应用回来时再重查授权。
@@ -453,11 +482,16 @@ impl Windows {
         );
         let delegate = WindowDelegate::new(mtm, Win::Settings, events.clone());
         hosted.window.setDelegate(Some(ProtocolObject::from_ref(&*delegate)));
-        mac::configure_settings_window(&hosted.window);
+        mac::configure_settings_window(&hosted.window, SETTINGS_MIN);
+        // 换了标题栏样式，外框才定下来：到这里再摆
+        if let Some(area) = mac::usable_area(&hosted.window) {
+            mac::set_window_frame(&hosted.window, settings_frame(area, ruler.settings.settings_size));
+        }
+        let size = window_size(&hosted.window);
         hosted.window.makeKeyAndOrderFront(None);
         ruler.settings_opened(Some(hosted.window.clone()));
         let grants = ruler.permission_grants();
-        self.settings = Some(SettingsWindow { hosted, _delegate: delegate, ui, frame, grants });
+        self.settings = Some(SettingsWindow { hosted, _delegate: delegate, ui, frame, grants, size });
     }
 
     /// 打开欢迎窗（已经开着就拿到前面）。
@@ -498,6 +532,16 @@ impl Windows {
             WindowEvent::WelcomeHeight(height) => {
                 if let Some(open) = &mut self.welcome {
                     open.fit(height as f64);
+                }
+            }
+            // 开窗时摆位置也会发一次，大小没变就不算用户调过
+            WindowEvent::SettingsResized => {
+                if let Some(open) = &mut self.settings {
+                    let size = window_size(&open.hosted.window);
+                    if size != open.size {
+                        open.size = size;
+                        ruler.settings_resized(size);
+                    }
                 }
             }
             WindowEvent::WelcomeFocus(key) => {
@@ -673,6 +717,18 @@ mod tests {
         assert_eq!(fitted(now, 488.0, area, false), rect(150.0, 488.0), "之后变矮：上沿不动");
         assert_eq!(fitted(now, 694.0, area, false), rect(30.0, 694.0), "变高放不下：往上挪");
         assert_eq!(fitted(now, 900.0, area, false), rect(24.0, 700.0), "比屏还高：占满，里面滚动");
+    }
+
+    #[test]
+    fn settings_window_opens_centered_at_the_size_the_user_left_it() {
+        let rect = |x, y, w, h| mac::Rect { x, y, w, h };
+        let area = rect(0.0, 38.0, 1512.0, 944.0);
+        assert_eq!(settings_frame(area, None), rect(366.0, 90.0, 780.0, 840.0), "没调过：默认大小");
+        assert_eq!(settings_frame(area, Some((900.0, 600.0))), rect(306.0, 210.0, 900.0, 600.0), "照上次的大小");
+        assert_eq!(settings_frame(area, Some((10.0, 10.0))), rect(406.0, 270.0, 700.0, 480.0), "存档写错：不小于最小");
+        let small = rect(0.0, 25.0, 1280.0, 700.0);
+        assert_eq!(settings_frame(small, None), rect(250.0, 25.0, 780.0, 700.0), "屏幕矮：占满高度，里面滚动");
+        assert_eq!(settings_frame(small, Some((3000.0, 2000.0))), small, "上次在大屏上调的：不伸出屏幕");
     }
 
     #[test]

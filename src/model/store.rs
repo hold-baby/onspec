@@ -77,6 +77,8 @@ pub struct Settings {
     pub toolbar_collapsed: bool,
     /// 用户隐藏了工具栏：重启也不显示，快捷键和 `onspec://` 链接不会让它出来；从菜单栏图标或再次打开 Onspec 调出。
     pub toolbar_hidden: bool,
+    /// 用户调过的设置窗大小（宽、高，逻辑点）；None 表示没调过，用默认大小。
+    pub settings_size: Option<(f64, f64)>,
     /// 手改写错时只丢网格这一项，不能连累整份设置。
     #[serde(deserialize_with = "lenient")]
     pub grid: Grid,
@@ -145,6 +147,7 @@ impl Default for Settings {
             toolbar_vertical: false,
             toolbar_collapsed: false,
             toolbar_hidden: false,
+            settings_size: None,
             grid: Grid::Off,
             length_scale: LengthScale::default(),
             color_format: ColorFormat::Hex,
@@ -489,6 +492,15 @@ mod tests {
         assert_eq!(bad.settings.length_scale, LengthScale::default());
         let old = parse(r#"{"version":1,"guides":[],"settings":{"unit":"px"}}"#).unwrap();
         assert_eq!(old.settings.length_scale, LengthScale::default(), "旧存档没有这项：不缩放");
+    }
+
+    #[test]
+    fn settings_window_size_round_trips_and_bad_value_only_drops_itself() {
+        let settings = Settings { settings_size: Some((900.0, 700.5)), snap: false, ..Settings::default() };
+        let text = serde_json::json!({ "version": 1, "settings": settings }).to_string();
+        assert_eq!(parse(&text).unwrap().settings, settings);
+        let bad = parse(r#"{"version":1,"settings":{"snap":false,"settings_size":"big"}}"#).unwrap().settings;
+        assert_eq!((bad.snap, bad.settings_size), (false, None));
     }
 
     #[test]
