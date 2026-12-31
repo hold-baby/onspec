@@ -103,6 +103,11 @@ impl Ruler {
         self.update_loupe(region.as_ref());
     }
 
+    /// 按着 ⌥ 是不是要放线。用户关掉这一项后，⌥ 留给下面的应用；截图模式里下面的应用收不到鼠标，照常能放。
+    pub(super) fn option_places(&self) -> bool {
+        self.mods.alt && (self.settings.option_guides || self.capturing())
+    }
+
     /// 指针、叠加工具下按住 ⌥ 临时放线（钉住图后停在叠加工具里，放线不该因此失效）；
     /// Ctrl 组合键期间、正拖着图时不放。
     pub(super) fn placing_axis(&self) -> Option<Axis> {
@@ -112,10 +117,10 @@ impl Ruler {
         }
         // 截图模式里不看工具，只认按住 ⌥
         if self.capturing() {
-            return (self.mods.alt && self.capture_can_place()).then_some(Axis::Vertical);
+            return (self.option_places() && self.capture_can_place()).then_some(Axis::Vertical);
         }
         match self.tool {
-            Tool::Pointer | Tool::Overlay if self.mods.alt => Some(Axis::Vertical),
+            Tool::Pointer | Tool::Overlay if self.option_places() => Some(Axis::Vertical),
             tool => tool.axis(),
         }
     }
@@ -152,7 +157,7 @@ impl Ruler {
     /// 需要读像素的时候：放线、拖动、框选、测距，或者放大镜要显示。
     pub(super) fn wants_pixels(&self) -> bool {
         self.visible
-            && (self.editing() || self.capturing() || (self.mods.alt && !self.mods.ctrl) || self.drag.is_some())
+            && (self.editing() || self.capturing() || (self.option_places() && !self.mods.ctrl) || self.drag.is_some())
     }
 
     /// 光标周围一块像素，吸附与放大镜共用。
@@ -284,6 +289,7 @@ impl Ruler {
         let active = self.visible && !self.picking;
         let line_grabbed = self.line_grabbed() && !self.picking;
         let placing = self.placing_axis().is_some();
+        let option_places = self.option_places();
         let on_own_window = self.input.on_own_window;
         for (index, screen) in self.screens.iter_mut().enumerate() {
             let here = pointer_screen == Some(index);
@@ -298,7 +304,7 @@ impl Ruler {
                     (true, false) if overlay_tool => self.drag.is_some() || (here && placing),
                     // 指针工具：拖动中、按住 ⌥ 放线、或贴着线（按住 Ctrl 时点击照常交给下面的应用）
                     (true, false) => {
-                        self.drag.is_some() || (here && (self.mods.alt || (self.hover.is_some() && !self.mods.ctrl)))
+                        self.drag.is_some() || (here && (option_places || (self.hover.is_some() && !self.mods.ctrl)))
                     }
                 };
             if screen.click_through == !capture {
@@ -710,6 +716,32 @@ mod tests {
         r.boxes[0].x = 1450.0;
         r.nudge_box(-1, 0, true, true);
         assert_eq!(r.boxes[0].x, 1440.0);
+    }
+
+    /// 关掉「按住 ⌥ 放参考线」：在别的应用里按 ⌥，不出线，点击也不拦。
+    #[test]
+    fn option_is_left_to_other_apps_when_turned_off() {
+        for tool in [Tool::Pointer, Tool::Overlay] {
+            let mut r = ruler(tool);
+            r.guides.add(KEY, Axis::Vertical, 100.0);
+            for (on, option) in [(true, true), (true, false), (false, true), (false, false)] {
+                r.settings.option_guides = on;
+                r.mods.alt = option;
+                move_to(&mut r, (500.0, 500.0));
+                r.refresh_targets(None);
+                r.sync_click_through();
+                let places = on && option;
+                assert_eq!(r.placement.is_some(), places, "{tool:?} 开关 {on} ⌥ {option}：预览线");
+                assert_eq!(r.screens[0].click_through, !places, "{tool:?} 开关 {on} ⌥ {option}：点击穿透");
+                assert_eq!(r.wants_pixels(), places || r.editing(), "{tool:?} 开关 {on} ⌥ {option}：读像素");
+            }
+        }
+        // 竖线工具本来就在放线，不看这个开关
+        let mut r = ruler(Tool::Vertical);
+        r.settings.option_guides = false;
+        move_to(&mut r, (500.0, 500.0));
+        r.refresh_targets(None);
+        assert!(r.placement.is_some());
     }
 
     #[test]

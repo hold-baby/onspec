@@ -37,7 +37,7 @@ use crate::ui::welcome::{WelcomeProps, WelcomeRoot};
 use crate::{model::toolbar_model, platform::line_window::LineWindow, platform::mac};
 
 /// 设置窗的默认尺寸（逻辑点）：宽高是黄金比例。高度取「通用」页下载更新时的内容 642 加上顶上一条 52，再凑整，
-/// 除了「测量」页（内容 769）都不用滚动；「测量」也要放下的话宽要 1328，太大。加了设置项要重新量。
+/// 除了「测量」页都不用滚动；那一页最长，照它定的话窗口会占满笔记本屏幕。别的页加了设置项要重新量。
 const SETTINGS_SIZE: (f64, f64) = (1126.0, 696.0);
 /// 设置窗最小能调到多小：再窄，英文界面的「长度缩放」会和说明叠在一起，「取色格式」会被切掉。
 const SETTINGS_MIN: (f64, f64) = (700.0, 480.0);

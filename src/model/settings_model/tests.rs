@@ -174,6 +174,7 @@ fn choices_write_back_and_read_the_same_index() {
         (Key::LoupeZoom, 3),
         (Key::GridKind, 2),
         (Key::AnnotateColor, 4),
+        (Key::GuideColor, 3),
         (Key::AnnotateWeight, 2),
         (Key::ToolbarDirection, 1),
     ] {
@@ -190,6 +191,7 @@ fn toggles_flip() {
     let s = Settings::default();
     assert_eq!(edit(&s, Key::Snap, Edit::Toggle).snap, !s.snap);
     assert!(edit(&s, Key::GuidesLocked, Edit::Toggle).guides_locked);
+    assert!(!edit(&s, Key::OptionGuides, Edit::Toggle).option_guides);
     assert!(edit(&s, Key::ToolbarShown, Edit::Toggle).toolbar_hidden);
 }
 

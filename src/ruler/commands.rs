@@ -3,7 +3,8 @@
 use std::time::Instant;
 
 use super::{REPEAT_DELAY, REPEAT_INTERVAL, Ruler, Tool};
-use crate::model::guides::{Axis, quantize};
+use crate::model::guides::{Axis, GUIDE_COLOR_NAMES, GUIDE_COLORS, quantize};
+use crate::model::store::Settings;
 use crate::platform::hotkeys::Command;
 use crate::platform::mac;
 
@@ -14,6 +15,8 @@ pub enum ToolbarAction {
     ToggleSnap,
     /// 放大镜：跟随光标 ↔ 停靠在工具栏旁。
     MoveLoupe,
+    /// 参考线换下一种颜色。
+    CycleGuideColor,
     ToggleLock,
     ToggleOrientation,
     ToggleCollapsed,
@@ -326,6 +329,16 @@ impl Ruler {
                 });
             }
             ToolbarAction::MoveLoupe => self.move_loupe(),
+            ToolbarAction::CycleGuideColor => {
+                let guide_color = (self.settings.guide_color + 1) % GUIDE_COLORS.len();
+                self.set_settings(Settings { guide_color, ..self.settings.clone() });
+                // 屏幕上还没有线时看不出换了，说一声
+                self.toast(crate::trf!(
+                    "参考线颜色：{}",
+                    "Guide color: {}",
+                    GUIDE_COLOR_NAMES[self.settings.guide_color].get()
+                ));
+            }
             ToolbarAction::ToggleLock => {
                 self.settings.guides_locked = !self.settings.guides_locked;
                 // 锁定前选中的线也不能再被删除或微调
@@ -630,6 +643,32 @@ mod tests {
         r.annotations.push(mark(1));
         r.apply(Command::ClearDrawings);
         assert!(r.annotations.is_empty() && r.guides.all().count() == 0);
+    }
+
+    #[test]
+    fn right_clicking_a_guide_tool_goes_through_every_color_and_names_it() {
+        use crate::model::guides::{GUIDE_COLOR_NAMES, GUIDE_COLORS};
+        use crate::ruler::ToolbarAction;
+        let mut r = ruler();
+        let tools = [crate::ruler::Tool::Vertical, crate::ruler::Tool::Horizontal].map(Command::SelectTool);
+        let model = crate::model::toolbar_model::toolbar_model(&r);
+        let buttons = model.slots.iter().filter_map(|slot| match slot {
+            crate::model::toolbar_model::ToolbarSlot::Button(b) => Some(b),
+            _ => None,
+        });
+        let on_lines: Vec<_> = buttons
+            .filter(|b| tools.iter().any(|t| b.action == ToolbarAction::Run(*t)))
+            .map(|b| b.secondary.expect("右键有操作"))
+            .collect();
+        assert_eq!(on_lines, [ToolbarAction::CycleGuideColor; 2]);
+        r.selected = Some(r.guides.add("d", Axis::Vertical, 100.0));
+        for i in (1..GUIDE_COLORS.len()).chain([0]) {
+            r.toolbar_action(on_lines[0]);
+            assert_eq!(r.settings.guide_color, i);
+            assert_eq!(r.selected, None, "刚放的线是选中的蓝色，放下才看得到新颜色");
+            assert!(r.toast_text().is_some_and(|t| t.contains(GUIDE_COLOR_NAMES[i].get())), "说出换成了什么");
+        }
+        assert!(r.saving.dirty_at.is_some(), "记进存档");
     }
 
     #[test]

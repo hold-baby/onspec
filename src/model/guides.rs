@@ -2,6 +2,15 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::i18n::T;
+
+/// 参考线可选的颜色（sRGB，0xRRGGBB），第一个是默认。蓝、绿、橙、青不能放进来：
+/// 它们在屏幕上已经表示选中、吸附和对齐、没对齐、测量。
+pub const GUIDE_COLORS: [u32; 5] = [0xFF2D55, 0xFFCC00, 0xBF5AF2, 0xFFFFFF, 0x1C1C1E];
+/// 与 `GUIDE_COLORS` 一一对应。
+pub const GUIDE_COLOR_NAMES: [T; 5] =
+    [T::new("红", "Red"), T::new("黄", "Yellow"), T::new("紫", "Purple"), T::new("白", "White"), T::new("黑", "Black")];
+
 /// 参考线方向。竖线的位置是 x，横线的位置是 y。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Axis {

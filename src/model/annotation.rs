@@ -1,6 +1,8 @@
 //! 屏幕标注的数据与几何：九种标注、命中测试、拖动时的约束、箭头形状。
 //! 坐标是所在显示器内的逻辑点；只在本次运行有效，不存档。纯函数（单测）。
 
+use crate::i18n::T;
+
 /// 标注种类。面板上和数字键 1–9 的顺序见 `ALL`。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
@@ -119,6 +121,15 @@ pub fn mosaic(rect: (f32, f32, f32, f32), scale: f32, sample: impl Fn(usize, usi
 
 /// 面板上的颜色（sRGB，0xRRGGBB）：红、黄、绿、蓝、白、黑。
 pub const COLORS: [u32; 6] = [0xFF3B30, 0xFFCC00, 0x34C759, 0x0A84FF, 0xFFFFFF, 0x1C1C1E];
+/// 与 `COLORS` 一一对应。
+pub const COLOR_NAMES: [T; 6] = [
+    T::new("红", "Red"),
+    T::new("黄", "Yellow"),
+    T::new("绿", "Green"),
+    T::new("蓝", "Blue"),
+    T::new("白", "White"),
+    T::new("黑", "Black"),
+];
 /// 三档粗细（逻辑点）。文字字号、序号大小也按档位变。
 pub const WIDTHS: [f32; 3] = [2.0, 4.0, 6.0];
 const TEXT_SIZES: [f32; 3] = [14.0, 18.0, 24.0];

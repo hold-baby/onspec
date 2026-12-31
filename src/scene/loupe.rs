@@ -20,7 +20,6 @@ pub const RADIUS: f32 = 4.0;
 /// 格子边长达到这么多逻辑点时画像素网格。
 const GRID_FROM: f32 = 6.0;
 const GRID: Color = Color::rgba(0x8080804D);
-const LINE: Color = Color::rgb(0xFF2D55);
 const BORDER: Color = Color::rgb(0xFFFFFF);
 const LOCKED: Color = Color::rgb(0xFF9F0A);
 
@@ -93,11 +92,18 @@ pub fn loupe_prim(r: &Ruler, index: usize, placer: &mut Placer, active: Option<(
         } as isize;
         (axis, (pos * source.scale).round() as isize - start)
     });
-    Some(Prim::Loupe(card(Rect::new(x, y, w, h), l, cell, marker, footer)))
+    Some(Prim::Loupe(card(Rect::new(x, y, w, h), l, cell, marker, Color::rgb(super::guide_color(r)), footer)))
 }
 
-/// `marker`：第几格的边界处画参考线（放线、拖线时）。
-fn card(rect: Rect, loupe: &Loupe, cell: f32, marker: Option<(Axis, isize)>, footer: Vec<String>) -> LoupeBox {
+/// `marker`：第几格的边界处画参考线（放线、拖线时），颜色是 `ink`。
+fn card(
+    rect: Rect,
+    loupe: &Loupe,
+    cell: f32,
+    marker: Option<(Axis, isize)>,
+    ink: Color,
+    footer: Vec<String>,
+) -> LoupeBox {
     let n = loupe.n;
     let side = n as f32 * cell;
     let mut marks = Vec::new();
@@ -123,7 +129,7 @@ fn card(rect: Rect, loupe: &Loupe, cell: f32, marker: Option<(Axis, isize)>, foo
             Axis::Vertical => Rect::new(at, 0.0, 2.0, side),
             Axis::Horizontal => Rect::new(0.0, at, side, 2.0),
         };
-        marks.push((bar, LINE));
+        marks.push((bar, ink));
     }
     LoupeBox {
         rect,

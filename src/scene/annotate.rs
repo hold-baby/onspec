@@ -1,7 +1,7 @@
 //! 屏幕标注的场景：线条类是矢量层的折线和填充（斜线、箭头、手绘），文字和序号是标签；
 //! 标注工具下另画选中框和工具栏旁的面板（种类、颜色、粗细、清空），面板按钮的位置交回覆盖层判断点击。
 
-use crate::model::annotation::{self, Annotation, COLORS, HIGHLIGHT_ALPHA, Kind, WIDTHS};
+use crate::model::annotation::{self, Annotation, COLOR_NAMES, COLORS, HIGHLIGHT_ALPHA, Kind, WIDTHS};
 use crate::model::geom::Rect;
 use crate::model::labels::estimate_width;
 use crate::ruler::{PanelItem, Ruler, Screen, Tool};
@@ -275,24 +275,13 @@ pub fn weight_name(weight: usize) -> &'static str {
     }
 }
 
-/// 第 `i` 种颜色（`COLORS`）的名字。
-pub fn color_name(i: usize) -> &'static str {
-    let names = [
-        crate::tr!("红", "Red"),
-        crate::tr!("黄", "Yellow"),
-        crate::tr!("绿", "Green"),
-        crate::tr!("蓝", "Blue"),
-        crate::tr!("白", "White"),
-        crate::tr!("黑", "Black"),
-    ];
-    names.get(i).copied().unwrap_or_default()
-}
-
 /// 面板按钮的说明（截图工具条上同一批按钮也用）。
 pub fn panel_tip(item: PanelItem, capturing: bool) -> Option<String> {
     Some(match item {
         PanelItem::Kind(kind) => kind.label().into(),
-        PanelItem::Color(i) => crate::trf!("颜色：{}", "Color: {}", color_name(i)),
+        PanelItem::Color(i) => {
+            crate::trf!("颜色：{}", "Color: {}", COLOR_NAMES.get(i).map(|n| n.get()).unwrap_or_default())
+        }
         PanelItem::Weight(i) => {
             crate::trf!(
                 "粗细：{}（文字字号跟着变，滚轮也能调）",

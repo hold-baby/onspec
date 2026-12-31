@@ -410,7 +410,9 @@ fn setting_row(item: &'static Item, row_state: &Row, act: &Act) -> AnyElement {
                 .into_element()
         }
         (Control::Stepper { unit, .. }, Value::Number(value)) => stepper(key, name, value, unit.get(), act),
-        (Control::Swatches(colors), Value::Index(selected)) => swatches(key, name, colors, selected, act),
+        (Control::Swatches { colors, names }, Value::Index(selected)) => {
+            swatches(key, name, colors, names, selected, act)
+        }
         // 好几行的按钮都叫「打开」：读屏要连这一行的名字一起念
         (Control::Button, Value::Button(text)) => {
             let button = capsule(text).opacity(if row_state.busy { 0.5 } else { 1.0 });

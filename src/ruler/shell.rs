@@ -318,7 +318,7 @@ impl Ruler {
     /// 按着 ⌥，要在设置窗口上也放线、拖线；录快捷键时 ⌥ 是要录的键，不算。
     fn alt_over_own_window(&self) -> bool {
         let recording = self.hotkeys.as_ref().is_some_and(|h| h.suspended());
-        self.visible && self.mods.alt && !self.mods.ctrl && !recording
+        self.visible && self.option_places() && !self.mods.ctrl && !recording
     }
 
     /// 光标在设置窗口、欢迎窗上，这时鼠标归窗口（和在工具栏上一样）。例外：按着 ⌥ 放线、正在截图、
@@ -401,6 +401,10 @@ impl Ruler {
         if !old.guides_locked && self.settings.guides_locked {
             self.selected = None;
             self.drag = None;
+        }
+        // 刚放的线是选中的蓝色：放下它，才看得到换成了什么颜色
+        if old.guide_color != self.settings.guide_color {
+            self.selected = None;
         }
         if (old.toolbar_vertical, old.toolbar_collapsed)
             != (self.settings.toolbar_vertical, self.settings.toolbar_collapsed)
