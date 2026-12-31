@@ -273,6 +273,12 @@ impl Ruler {
         self.shell.settings_open && self.shell.settings_ns.as_ref().is_none_or(|w| mac::in_sight(w))
     }
 
+    /// 用户调过设置窗的大小：下次照这么大打开。
+    pub fn settings_resized(&mut self, size: (f64, f64)) {
+        self.settings.settings_size = Some(size);
+        self.mark_dirty();
+    }
+
     pub fn settings_opened(&mut self, ns: Option<Retained<NSWindow>>) {
         self.shell.settings_open = true;
         self.shell.settings_ns = ns;
