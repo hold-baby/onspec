@@ -6,7 +6,7 @@
     "intel": "3106615c581086d2e14fa84653bff6af3ba167424b211532c90dc442176c403f"
   },
   "notes": {
-    "zh": "设置窗和欢迎窗可以全程用键盘操作；修复「开始使用」按钮被切掉。",
-    "en": "Use Settings and the welcome window by keyboard. Fixes a cut-off Get Started button."
+    "zh": "更新时能看到下载和安装进度；自动清理更新中断留下的磁盘映像。",
+    "en": "See download and install progress when updating. Cleans up disk images left by interrupted updates."
   }
 }
