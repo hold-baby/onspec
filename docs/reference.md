@@ -7,7 +7,7 @@ Every tool, shortcut and link. For what Onspec is and how to install it, see the
 | Tool | Key | Click |
 |---|---|---|
 | Pointer (click-through) | `Esc` | Apps underneath get the mouse; hold ⌥ to place a guide, drag a guide when on it. To leave ⌥ to other apps, turn this off in Settings ▸ Measurement (it still works while capturing) |
-| Vertical / horizontal guide | `V` / `H` | Place a guide (⇧ for the other direction); keep holding to drag it into place; landing on an existing guide selects it instead of stacking a second one; `Esc` mid-drag puts it back. Right-click either button to change the color of every guide (also in Settings ▸ Measurement) |
+| Vertical / horizontal guide | `V` / `H` | Place a guide (⇧ for the other direction); keep holding to drag it into place; landing on an existing guide selects it instead of stacking a second one; `Esc` mid-drag puts it back. The distance to the next guide shows where you clicked, so a capture of that spot includes it; drag the number along the guide to move it (hold ⌥ while capturing), click it to copy. Right-click either button to change the color of every guide (also in Settings ▸ Measurement) |
 | Box | `B` | Drag to measure a box that snaps to pixel edges; drag inside to move, edges or corners to resize; `Esc` mid-drag puts it back; arrow keys keep it on screen |
 | Measure | `M` | Live distances; click to pin; ⇧-click for the element box; ⌥-click for guides on its edges (skips edges that already have a guide or sit on the screen border; needs Screen Recording) |
 | Annotate | `N` (global ⌃⌥A) | Draw shapes, arrows, text and pixelation on the screen; `1`–`9` pick the kind; scroll changes the weight, ⌥-scroll the opacity, ⇧-scroll the corners of a rectangle; ⌘⌫ clears all annotations |

@@ -46,6 +46,9 @@ impl Axis {
 
 pub type GuideId = u64;
 
+/// 距离标在光标下方（横线是右边）这么远：不被光标挡住，也不压在正量的边上。
+pub const LABEL_OFFSET: f32 = 18.0;
+
 /// 一条参考线。`pos` 是所在显示器内的逻辑点坐标（左上为原点），表示一条像素边界。
 #[derive(Clone, Debug, PartialEq)]
 pub struct Guide {
@@ -57,6 +60,19 @@ pub struct Guide {
     pub anchor: Option<Anchor>,
     /// 绑定的窗口最小化、切到别的桌面、或移出所有显示器时暂时不画、不参与命中和吸附。
     pub hidden: bool,
+    /// 这条线到下一条（右边 / 下边那条）的距离标在线上哪个位置：竖线是 y，横线是 x。
+    /// 点击放的线标在点击处；None 是没点过的（旧存档、按数值放的），标在屏幕边上。
+    pub gap_at: Option<f32>,
+}
+
+/// 相邻两条平行线之间的一段距离。`id` 是位置较小的那条，标在哪记在它的 `gap_at` 里。
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct GuideGap {
+    pub id: GuideId,
+    pub next: GuideId,
+    pub from: f32,
+    pub to: f32,
+    pub at: Option<f32>,
 }
 
 /// 参考线和窗口的绑定。
@@ -92,6 +108,9 @@ pub struct SavedGuide {
     /// 新字段：旧存档没有它；写坏了只丢绑定，线本身保留。
     #[serde(default, deserialize_with = "crate::model::store::lenient", skip_serializing_if = "Option::is_none")]
     pub window: Option<SavedAnchor>,
+    /// 见 `Guide::gap_at`。旧存档没有它；写坏了只丢这一项。
+    #[serde(default, deserialize_with = "crate::model::store::lenient", skip_serializing_if = "Option::is_none")]
+    pub gap_at: Option<f32>,
 }
 
 #[derive(Clone, Default)]
@@ -109,16 +128,16 @@ impl Guides {
     pub fn from_saved(saved: Vec<SavedGuide>) -> Self {
         let mut guides = Self::default();
         for g in saved {
-            let id = guides.add(&g.display, g.axis, g.pos);
-            if let (Some(a), Some(guide)) = (g.window, guides.get_mut(id)) {
-                guide.anchor = Some(Anchor {
-                    window: 0,
-                    app: a.app,
-                    title: a.title,
-                    offset: a.offset,
-                    synced: Some((g.display, g.pos)),
-                });
-            }
+            let id = guides.push(&g.display, g.axis, g.pos);
+            let Some(guide) = guides.get_mut(id) else { continue };
+            guide.gap_at = g.gap_at;
+            guide.anchor = g.window.map(|a| Anchor {
+                window: 0,
+                app: a.app,
+                title: a.title,
+                offset: a.offset,
+                synced: Some((g.display, g.pos)),
+            });
         }
         guides
     }
@@ -135,15 +154,72 @@ impl Guides {
                     title: a.title.clone(),
                     offset: a.offset,
                 }),
+                gap_at: g.gap_at,
             })
             .collect()
     }
 
+    /// 放一条线。切开的那段距离原来标在哪，新分出来的也标在哪；点击放的线再用 `label_beside` 挪到点击处。
     pub fn add(&mut self, display: &str, axis: Axis, pos: f32) -> GuideId {
+        let id = self.push(display, axis, pos);
+        self.fill_labels(id);
+        id
+    }
+
+    fn push(&mut self, display: &str, axis: Axis, pos: f32) -> GuideId {
         self.next_id += 1;
         let id = self.next_id;
-        self.items.push(Guide { id, display: display.to_owned(), axis, pos, anchor: None, hidden: false });
+        let display = display.to_owned();
+        self.items.push(Guide { id, display, axis, pos, anchor: None, hidden: false, gap_at: None });
         id
+    }
+
+    /// 这条线两侧的距离（最多两段）。
+    fn gaps_beside(&self, id: GuideId) -> Vec<GuideGap> {
+        let Some(g) = self.get(id) else { return Vec::new() };
+        self.gaps(&g.display, g.axis).into_iter().filter(|gap| gap.id == id || gap.next == id).collect()
+    }
+
+    /// 这条线两侧的距离都标在 `at`；还没有邻居时先记在自己身上，以后在它旁边放线时沿用。
+    pub fn label_beside(&mut self, id: GuideId, at: f32) {
+        let owners: Vec<GuideId> = self.gaps_beside(id).iter().map(|gap| gap.id).chain([id]).collect();
+        self.items.iter_mut().filter(|g| owners.contains(&g.id)).for_each(|g| g.gap_at = Some(at));
+    }
+
+    /// 两侧的距离还没有位置时，沿用自己或最近一条同向线的，免得数字跳到屏幕边上。
+    fn fill_labels(&mut self, id: GuideId) {
+        let Some(g) = self.get(id) else { return };
+        let nearest = || {
+            self.on_display(&g.display)
+                .filter(|o| o.axis == g.axis && o.gap_at.is_some())
+                .min_by(|a, b| (a.pos - g.pos).abs().total_cmp(&(b.pos - g.pos).abs()))
+                .and_then(|o| o.gap_at)
+        };
+        let Some(at) = g.gap_at.or_else(nearest) else { return };
+        let owners: Vec<GuideId> = self.gaps_beside(id).iter().map(|gap| gap.id).collect();
+        self.items.iter_mut().filter(|g| owners.contains(&g.id)).for_each(|g| g.gap_at = g.gap_at.or(Some(at)));
+    }
+
+    /// 每条线的距离标在哪；`restore_labels` 原样还回去（拖着新放的线越过别的线时，路过的不能被改掉）。
+    pub fn labels(&self) -> Vec<(GuideId, Option<f32>)> {
+        self.items.iter().map(|g| (g.id, g.gap_at)).collect()
+    }
+
+    pub fn restore_labels(&mut self, labels: &[(GuideId, Option<f32>)]) {
+        for (id, at) in labels {
+            self.set_gap_at(*id, *at);
+        }
+    }
+
+    /// 只挪 `id` 到下一条线的那个距离标签。
+    pub fn set_gap_at(&mut self, id: GuideId, at: Option<f32>) -> bool {
+        match self.get_mut(id) {
+            Some(g) if g.gap_at != at => {
+                g.gap_at = at;
+                true
+            }
+            _ => false,
+        }
     }
 
     pub fn get_mut(&mut self, id: GuideId) -> Option<&mut Guide> {
@@ -177,6 +253,8 @@ impl Guides {
         match self.items.iter_mut().find(|g| g.id == id) {
             Some(g) if g.pos != pos => {
                 g.pos = pos;
+                // 越过了别的线：新挨着的两段也要有位置
+                self.fill_labels(id);
                 true
             }
             _ => false,
@@ -205,18 +283,100 @@ impl Guides {
             .map(|(id, _)| id)
     }
 
-    /// 同一显示器、同一方向上相邻两条线的间距，按位置排序，返回 (较小位置, 较大位置)。
-    pub fn gaps(&self, display: &str, axis: Axis) -> Vec<(f32, f32)> {
-        let mut positions: Vec<f32> = self.on_display(display).filter(|g| g.axis == axis).map(|g| g.pos).collect();
-        positions.sort_by(f32::total_cmp);
-        positions.dedup();
-        positions.windows(2).map(|w| (w[0], w[1])).collect()
+    /// 同一显示器、同一方向上相邻两条线的间距，按位置排序。
+    pub fn gaps(&self, display: &str, axis: Axis) -> Vec<GuideGap> {
+        let mut lines: Vec<&Guide> = self.on_display(display).filter(|g| g.axis == axis).collect();
+        lines.sort_by(|a, b| a.pos.total_cmp(&b.pos));
+        lines.dedup_by(|a, b| a.pos == b.pos);
+        lines
+            .windows(2)
+            .map(|w| GuideGap { id: w[0].id, next: w[1].id, from: w[0].pos, to: w[1].pos, at: w[0].gap_at })
+            .collect()
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// d1 上相邻竖线的间距。
+    fn ends(g: &Guides) -> Vec<(f32, f32)> {
+        g.gaps("d1", Axis::Vertical).iter().map(|gap| (gap.from, gap.to)).collect()
+    }
+
+    /// d1 上每段间距标在哪，从左到右。
+    fn labels(g: &Guides) -> Vec<Option<f32>> {
+        g.gaps("d1", Axis::Vertical).iter().map(|gap| gap.at).collect()
+    }
+
+    /// 在 `pos` 处点一下放线，点击的高度是 `y`。
+    fn click(g: &mut Guides, pos: f32, y: f32) -> GuideId {
+        let id = g.add("d1", Axis::Vertical, pos);
+        g.label_beside(id, y);
+        id
+    }
+
+    #[test]
+    fn a_gap_is_labelled_where_its_later_line_was_clicked() {
+        let mut g = Guides::default();
+        click(&mut g, 100.0, 700.0);
+        click(&mut g, 300.0, 400.0);
+        assert_eq!(labels(&g), [Some(400.0)], "以后点的那条为准");
+        let middle = click(&mut g, 200.0, 550.0);
+        assert_eq!(labels(&g), [Some(550.0), Some(550.0)], "中间插一条，新分出的两段都用它的");
+        g.remove(middle);
+        assert_eq!(labels(&g), [Some(550.0)]);
+        click(&mut g, 50.0, 80.0);
+        assert_eq!(labels(&g), [Some(80.0), Some(550.0)], "只动自己两侧的");
+    }
+
+    #[test]
+    fn moving_one_label_leaves_the_others() {
+        let mut g = Guides::default();
+        let a = click(&mut g, 100.0, 400.0);
+        click(&mut g, 200.0, 400.0);
+        click(&mut g, 300.0, 400.0);
+        assert!(g.set_gap_at(a, Some(90.0)));
+        assert!(!g.set_gap_at(a, Some(90.0)), "没动不算修改");
+        assert_eq!(labels(&g), [Some(90.0), Some(400.0)]);
+    }
+
+    #[test]
+    fn lines_placed_without_a_click_borrow_the_neighbours_label_place() {
+        let mut g = Guides::default();
+        g.add("d1", Axis::Vertical, 500.0);
+        g.add("d1", Axis::Vertical, 600.0);
+        assert_eq!(labels(&g), [None], "都没点过：还在屏幕边上");
+        let mut g = Guides::default();
+        click(&mut g, 100.0, 400.0);
+        g.add("d1", Axis::Vertical, 200.0);
+        g.add("d1", Axis::Vertical, 40.0);
+        assert_eq!(labels(&g), [Some(400.0), Some(400.0)], "左右两侧都沿用");
+    }
+
+    #[test]
+    fn a_line_moved_past_another_keeps_its_label_place() {
+        let mut g = Guides::default();
+        let a = click(&mut g, 100.0, 400.0);
+        g.add("d1", Axis::Vertical, 200.0);
+        g.set_gap_at(a, Some(300.0));
+        g.set_pos(a, 260.0);
+        assert_eq!(labels(&g), [Some(300.0)]);
+        g.set_pos(a, 100.0);
+        assert_eq!(labels(&g), [Some(300.0)], "挪回来也不变");
+    }
+
+    #[test]
+    fn label_place_survives_saving_and_a_bad_one_keeps_the_line() {
+        let mut g = Guides::default();
+        click(&mut g, 100.0, 412.5);
+        g.add("d1", Axis::Vertical, 200.0);
+        let json = serde_json::to_string(&g.to_saved()).unwrap();
+        let back = Guides::from_saved(serde_json::from_str(&json).unwrap());
+        assert_eq!(labels(&back), [Some(412.5)]);
+        let bad: SavedGuide = serde_json::from_str(r#"{"display":"d1","axis":"x","pos":5,"gap_at":"top"}"#).unwrap();
+        assert_eq!((bad.pos, bad.gap_at), (5.0, None));
+    }
 
     #[test]
     fn quantize_snaps_to_physical_pixels() {
@@ -263,7 +423,7 @@ mod tests {
         g.add("d1", Axis::Vertical, 160.0);
         g.add("d1", Axis::Horizontal, 40.0);
         g.add("d2", Axis::Vertical, 120.0);
-        assert_eq!(g.gaps("d1", Axis::Vertical), vec![(100.0, 160.0), (160.0, 300.0)]);
+        assert_eq!(ends(&g), [(100.0, 160.0), (160.0, 300.0)]);
         assert!(g.gaps("d1", Axis::Horizontal).is_empty());
     }
 
@@ -275,7 +435,7 @@ mod tests {
         g.add("d1", Axis::Vertical, 300.0);
         g.get_mut(a).unwrap().hidden = true;
         assert_eq!(g.hit("d1", (100.0, 0.0), 4.0), None);
-        assert_eq!(g.gaps("d1", Axis::Vertical), vec![(200.0, 300.0)]);
+        assert_eq!(ends(&g), [(200.0, 300.0)]);
         assert_eq!(g.to_saved().len(), 3, "隐藏的线照样存盘");
     }
 
@@ -306,11 +466,12 @@ mod tests {
                 axis: Axis::Horizontal,
                 pos: 3.0,
                 window: None,
+                gap_at: None,
             }])
             .to_saved(),
         )
         .unwrap();
-        assert!(!json.contains("window"), "没绑定的线写出来和旧格式一样");
+        assert!(!json.contains("window") && !json.contains("gap_at"), "没绑定的线写出来和旧格式一样");
         let bad: SavedGuide =
             serde_json::from_str(r#"{"display":"d1","axis":"x","pos":5,"window":{"app":7}}"#).unwrap();
         assert_eq!((bad.pos, bad.window), (5.0, None));

@@ -250,7 +250,7 @@ impl Ruler {
     /// 流会一直开着。没有任何输入超过 `CAPTURE_IDLE_SLEEP` 就休眠，由 `note_activity` 唤醒。
     fn update_capture_dormancy(&mut self, now: Instant) {
         // 拖动或框选中光标可能长时间不动，但手还在上面，不算无人操作
-        let interacting = self.drag.is_some() || self.box_tool.start.is_some() || self.box_tool.edit.is_some();
+        let interacting = self.guide_grabbed() || self.box_tool.start.is_some() || self.box_tool.edit.is_some();
         let streaming = matches!(self.capture, CaptureState::Starting(_) | CaptureState::Ready(_));
         let idle = now.duration_since(self.last_activity);
         if !should_sleep(self.stream.dormant, interacting, streaming, idle) {
@@ -639,6 +639,10 @@ impl Ruler {
     pub(super) fn loupe_in_the_way(&self) -> bool {
         use super::box_edit::BoxHit;
         use super::region_capture::Phase;
+        // 挪距离的数字用不着对准像素
+        if self.gap_drag().is_some() {
+            return true;
+        }
         if self.capturing() {
             // 按住 ⌥ 放线、拖线时要对准像素
             if self.placing_axis().is_some() || self.drag.is_some() {

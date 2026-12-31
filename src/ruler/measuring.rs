@@ -305,7 +305,8 @@ impl Ruler {
         self.checkpoint();
         let count = fresh.len();
         for (axis, pos) in fresh {
-            self.guides.add(key, axis, pos);
+            let id = self.guides.add(key, axis, pos);
+            self.label_at_click(probe.screen, id, probe.at);
         }
         self.mark_dirty();
         self.touch();

@@ -9,7 +9,7 @@ use anyhow::Result;
 
 use super::clothesline::Ticket;
 use super::region_capture::FrozenFrame;
-use super::{RectPt, Ruler, Screen};
+use super::{Phase, RectPt, Ruler, Screen};
 use crate::i18n::T;
 use crate::platform::export::{self, ExportTarget, PendingShot};
 use crate::platform::mac;
@@ -105,6 +105,22 @@ impl Ruler {
     /// 正在截一张「不带标注、但截图上画了标注」的图：覆盖层只画截图上的标注。
     pub fn export_scratch_only(&self) -> bool {
         matches!(&self.export, ExportStage::Hiding { job, .. } | ExportStage::Capturing { job, .. } if job.scratch_only)
+    }
+
+    /// 这块屏上要截进图里的范围：正在截的那块（含留的边距），或截图模式里选中、高亮的区域。
+    pub fn capture_frame(&self, index: usize) -> Option<RectPt> {
+        let shot = match &self.export {
+            ExportStage::Hiding { screen, job, .. } | ExportStage::Capturing { screen, job, .. } => {
+                job.crop.map(|((x, y, w, h), pad)| (*screen, (x - pad, y - pad, w + 2.0 * pad, h + 2.0 * pad)))
+            }
+            _ => None,
+        };
+        let picked = || match self.region_phase()? {
+            Phase::Hover { target } => target.map(|(screen, _, rect)| (screen, rect)),
+            Phase::Drawing { screen, rect, moved, .. } => moved.then_some((screen, rect)),
+            Phase::Selected { screen, rect, .. } => Some((screen, rect)),
+        };
+        shot.or_else(picked).filter(|(screen, _)| *screen == index).map(|(_, rect)| rect)
     }
 
     pub(super) fn frozen_export_frame(&self, index: usize) -> Option<&FrozenFrame> {

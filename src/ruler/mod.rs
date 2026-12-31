@@ -17,6 +17,7 @@ mod design_bar;
 mod design_overlay;
 mod export_job;
 mod focus;
+mod gap_label;
 mod grid_overlay;
 mod guide_input;
 mod guide_ops;
@@ -108,7 +109,7 @@ pub enum ToastPlace {
 const MOTION_HOLD: Duration = Duration::from_millis(300);
 
 /// 屏内矩形 (x, y, w, h)，逻辑点。
-type RectPt = (f32, f32, f32, f32);
+pub type RectPt = (f32, f32, f32, f32);
 
 /// 工具：指针不接管鼠标（穿透），其余工具接管鼠标、单击执行各自的动作。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -355,6 +356,7 @@ pub struct Ruler {
     pub hover: Option<GuideId>,
     pub selected: Option<GuideId>,
     pub drag: Option<GuideId>,
+    gap_labels: gap_label::GapLabels,
     pub placement: Option<Placement>,
     pub loupe: Option<Loupe>,
     /// ⌘L 锁定的放大镜采样点（屏幕序号，物理像素）。
@@ -429,6 +431,7 @@ struct ViewKey {
     tool: Tool,
     visible: bool,
     hover: Option<GuideId>,
+    gap_hover: Option<GuideId>,
     selected: Option<GuideId>,
     placement: Option<Placement>,
     /// 光标一动画面就要变的状态下，光标位置也算进来。
@@ -468,6 +471,7 @@ impl Ruler {
             hover: None,
             selected: None,
             drag: None,
+            gap_labels: Default::default(),
             placement: None,
             loupe: None,
             color_ref: None,
@@ -533,7 +537,7 @@ impl Ruler {
     }
 
     fn interaction_in_progress(&self) -> bool {
-        self.drag.is_some()
+        self.guide_grabbed()
             || self.box_tool.start.is_some()
             || self.repeat.is_some()
             || self.design_load.drag.is_some()
@@ -611,6 +615,7 @@ impl Ruler {
             tool: self.tool,
             visible: self.visible,
             hover: self.hover,
+            gap_hover: self.gap_labels.hover,
             selected: self.selected,
             placement: self.placement,
             tracking: self.pointer.filter(|_| self.tracks_pointer()),
@@ -729,6 +734,7 @@ impl Ruler {
         }
         self.pointer = None;
         self.hover = None;
+        self.gap_labels.hover = None;
         // 选中的线可能在拔掉的屏上：留着的话方向键、⌃⌥P/R/W 都对着一条看不见的线
         self.selected = None;
         self.placement = None;

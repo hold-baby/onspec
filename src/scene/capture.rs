@@ -73,7 +73,9 @@ pub fn push(r: &Ruler, index: usize, screen: &Screen, scene: &mut Scene) {
         }
     }
     if pointer_here || here.is_some() {
-        let text = if r.placement.is_some() || r.hover.is_some() || r.drag.is_some() {
+        let text = if r.gap_hover().is_some() || r.gap_drag().is_some() {
+            crate::tr!("拖动数字，沿着线挪位置 · Esc 放回去", "Drag the number along the line · Esc puts it back")
+        } else if r.placement.is_some() || r.hover.is_some() || r.drag.is_some() {
             crate::tr!(
                 "单击放参考线 · ⇧ 换成横线 · 拖动从中心框选 · 贴着线拖动移线 · 双击或右键删线 · ⌘Z 撤销",
                 "Click to place a guide · ⇧ for a horizontal one · drag to select from the center · drag a guide to move it · double-click or right-click deletes it · ⌘Z undo"

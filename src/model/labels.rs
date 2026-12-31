@@ -75,6 +75,11 @@ impl Placer {
         self.taken.push(r);
     }
 
+    /// 在屏内、不压顶部安全区、不和已经占掉的地方重叠。
+    pub fn fits(&self, r: &Rect) -> bool {
+        self.ok(r, false)
+    }
+
     fn ok(&self, r: &Rect, avoid_cursor: bool) -> bool {
         r.within(self.screen, self.top)
             && !(avoid_cursor && self.cursor.is_some_and(|c| r.touches_circle(c, CURSOR_CLEARANCE)))

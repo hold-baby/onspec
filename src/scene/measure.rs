@@ -2,10 +2,10 @@
 //! 标签都经 `Placer` 摆放，并记进可复制列表（单击标签复制数值）。
 
 use crate::model::geom::Rect;
-use crate::model::guides::{Axis, quantize};
+use crate::model::guides::{Axis, LABEL_OFFSET, quantize};
 use crate::model::labels::{LABEL_H, Placer};
 use crate::model::measure::Span;
-use crate::ruler::{Pointer, Ruler, Screen};
+use crate::ruler::{Pointer, RectPt, Ruler, Screen};
 use crate::scene::{BLUE, Color, Prim, TEAL, place_label, rect};
 
 const MEASURE: Color = Color::rgb(0x00C7BE);
@@ -15,8 +15,6 @@ const BOX_FILL: Color = Color::rgba(0x00C7BE1F);
 const DISTANCE: Color = Color::rgb(0x0A84FF);
 /// 尺寸线两端短线的长度（逻辑点）。
 const TICK: f32 = 7.0;
-/// 「线到光标」尺寸线画在光标下方这么远，避免和测距工具的横线叠在一起。
-const DISTANCE_OFFSET: f32 = 18.0;
 
 type Hits = Vec<(Rect, String)>;
 
@@ -52,7 +50,7 @@ pub fn push(
     // 选中一条线后：光标到它的距离；悬停在另一条平行线上时改为两线间距。仅编辑工具下显示。
     let show_distance = r.editing() && !r.capturing();
     let selected = r.selected.and_then(|id| r.guides.get(id)).filter(|g| g.display == screen.key);
-    if let (true, Some(p), Some(g), None) = (show_distance, pointer, selected, r.drag) {
+    if let (true, Some(p), Some(g), None) = (show_distance, pointer, selected, r.drag.or(r.gap_drag())) {
         let other = r.hover.and_then(|id| r.guides.get(id)).filter(|o| o.id != g.id && o.axis == g.axis);
         // 有同方向的放线预览时量到预览线（即点下去线会落的位置，含吸附），否则量到对齐物理像素后的光标
         let cursor = r
@@ -68,12 +66,12 @@ pub fn push(
             let blue = DISTANCE;
             let rect = match g.axis {
                 Axis::Vertical => {
-                    let at = p.local.1 + DISTANCE_OFFSET;
+                    let at = p.local.1 + LABEL_OFFSET;
                     span_x(span, at, hair, blue, lines);
                     place_label(placer, labels, format!("{prefix}{value}"), BLUE, false, &|w| x_candidates(span, at, w))
                 }
                 Axis::Horizontal => {
-                    let at = p.local.0 + DISTANCE_OFFSET;
+                    let at = p.local.0 + LABEL_OFFSET;
                     span_y(span, at, hair, blue, lines);
                     place_label(placer, labels, format!("{prefix}{value}"), BLUE, false, &|w| y_candidates(span, at, w))
                 }
@@ -105,13 +103,20 @@ pub fn push(
         }
     }
 
+    // 截图时整个在选区里的固定标注、测量框，标签也尽量放在选区里，免得被裁掉
+    let frame = r.capture_frame(index);
+
     for pin in r.pins.iter().filter(|p| p.display == screen.key) {
         let color = MEASURE;
         span_x(pin.h, pin.at.1, hair, color, lines);
         span_y(pin.v, pin.at.0, hair, color, lines);
         let (wt, ht) = (len(pin.h.len()), len(pin.v.len()));
-        let a = place_label(placer, labels, wt.clone(), TEAL, true, &|w| x_candidates(pin.h, pin.at.1, w));
-        let b = place_label(placer, labels, ht.clone(), TEAL, true, &|w| y_candidates(pin.v, pin.at.0, w));
+        let a = place_label(placer, labels, wt.clone(), TEAL, true, &|w| {
+            keep_inside(frame, Rect::new(pin.h.start, pin.at.1, pin.h.len(), 0.0), w, x_candidates(pin.h, pin.at.1, w))
+        });
+        let b = place_label(placer, labels, ht.clone(), TEAL, true, &|w| {
+            keep_inside(frame, Rect::new(pin.at.0, pin.v.start, 0.0, pin.v.len()), w, y_candidates(pin.v, pin.at.0, w))
+        });
         hits.push((a, wt));
         hits.push((b, ht));
     }
@@ -123,11 +128,35 @@ pub fn push(
         let text = format!("{} × {}", len(b.w), len(b.h));
         let (bx, by, bw, bh) = (b.x, b.y, b.w, b.h);
         let candidates = move |w: f32| -> Vec<(f32, f32)> {
-            vec![(bx, by - 4.0 - LABEL_H), (bx, by + bh + 4.0), (bx + 4.0, by + 4.0), (bx + bw - w, by - 4.0 - LABEL_H)]
+            let all = vec![
+                (bx, by - 4.0 - LABEL_H),
+                (bx, by + bh + 4.0),
+                (bx + 4.0, by + 4.0),
+                (bx + bw - w, by - 4.0 - LABEL_H),
+            ];
+            keep_inside(frame, Rect::new(bx, by, bw, bh), w, all)
         };
         let r = place_label(placer, labels, text.clone(), TEAL, fixed, &candidates);
         hits.push((r, text));
     }
+}
+
+/// `outer` 装得下 `inner`（差半个点以内算装得下：选区常常正好贴着线和框的边）。
+pub(super) fn contains(outer: RectPt, inner: Rect) -> bool {
+    const SLACK: f32 = 0.5;
+    inner.x >= outer.0 - SLACK
+        && inner.y >= outer.1 - SLACK
+        && inner.x + inner.w <= outer.0 + outer.2 + SLACK
+        && inner.y + inner.h <= outer.1 + outer.3 + SLACK
+}
+
+/// `what`（被标的线或框）整个在截图选区里时，标签先试选区里放得下的位置。
+fn keep_inside(frame: Option<RectPt>, what: Rect, w: f32, all: Vec<(f32, f32)>) -> Vec<(f32, f32)> {
+    let Some(frame) = frame.filter(|f| contains(*f, what)) else { return all };
+    let (mut inside, outside): (Vec<_>, Vec<_>) =
+        all.into_iter().partition(|&(x, y)| contains(frame, Rect::new(x, y, w, LABEL_H)));
+    inside.extend(outside);
+    inside
 }
 
 /// 横向尺寸标签的候选：线中点上方、下方，再到两端外侧。
@@ -156,14 +185,14 @@ fn outline(x: f32, y: f32, w: f32, h: f32, hair: f32, color: Color, out: &mut Ve
 }
 
 /// 横向尺寸线：`s` 在高度 `y` 处，两端短竖线。
-fn span_x(s: Span, y: f32, hair: f32, color: Color, out: &mut Vec<Prim>) {
+pub(super) fn span_x(s: Span, y: f32, hair: f32, color: Color, out: &mut Vec<Prim>) {
     out.push(rect(s.start, y, s.len(), hair, color));
     out.push(rect(s.start, y - TICK / 2.0, hair, TICK, color));
     out.push(rect(s.end - hair, y - TICK / 2.0, hair, TICK, color));
 }
 
 /// 纵向尺寸线：`s` 在 `x` 处，两端短横线。
-fn span_y(s: Span, x: f32, hair: f32, color: Color, out: &mut Vec<Prim>) {
+pub(super) fn span_y(s: Span, x: f32, hair: f32, color: Color, out: &mut Vec<Prim>) {
     out.push(rect(x, s.start, hair, s.len(), color));
     out.push(rect(x - TICK / 2.0, s.start, TICK, hair, color));
     out.push(rect(x - TICK / 2.0, s.end - hair, TICK, hair, color));

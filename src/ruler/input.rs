@@ -16,6 +16,8 @@ pub(super) struct InputTrack {
     pub(super) press: Option<((f32, f32), bool)>,
     /// 正在拖的线按下时的位置，以及开始移动时记的撤销点（Esc 撤回拖动用）。
     pub(super) drag_from: Option<(f32, Option<u64>)>,
+    /// 刚放下、还没松手的线：放它之前每段距离标在哪。拖着它时两侧的距离跟着光标标，路过的还原。
+    pub(super) labels_before: Option<Vec<(GuideId, Option<f32>)>>,
     /// 光标最近一次移动的时间：只在移动后的一小段时间内高频轮询。
     pub(super) last_motion: Option<Instant>,
     /// 上一轮系统光标的位置。`pointer` 在工具栏上恒为 None，判断「人还在不在」要用这个。
@@ -70,6 +72,7 @@ impl Ruler {
 
         if !mac::left_button_down() {
             // 松开发生在穿透状态或别的窗口里时，窗口收不到 mouse_up，这里兜底结束拖动和框选。
+            self.release_gap_label();
             self.end_drag();
             self.end_box_edit();
             self.region_release();
@@ -94,6 +97,7 @@ impl Ruler {
         if let Some(id) = self.drag {
             self.drag_to(id, region.as_ref());
         }
+        self.drag_gap_label();
         self.drag_box(region.as_ref());
         self.drag_box_edit(region.as_ref());
         self.update_region(region.as_ref());
@@ -129,7 +133,7 @@ impl Ruler {
     pub(super) fn refresh_targets(&mut self, region: Option<&Region>) {
         // 截图模式里按着 ⌥ 按下了：预览线停在按下处，松开放的就是它
         if let Some(p) = self.pending_guide() {
-            (self.hover, self.placement) = (None, Some(p));
+            (self.hover, self.gap_labels.hover, self.placement) = (None, None, Some(p));
             return;
         }
         // 叠加工具下鼠标拖的是设计稿、截图模式里是选区，按住 ⌥ 才抓参考线
@@ -140,11 +144,18 @@ impl Ruler {
             } else {
                 self.tool != Tool::Annotate
             };
-        self.hover = match (grab, self.drag, self.pointer) {
+        // 按着数字时光标可能已经拖出它了，还算停在上面
+        self.gap_labels.hover = self.gap_drag().or_else(|| {
+            let p = self.pointer.filter(|_| grab && self.drag.is_none())?;
+            self.gap_label_at(p.screen, p.local)
+        });
+        // 数字画在线的上面，盖着线的地方归它
+        let on_number = self.gap_labels.hover.is_some();
+        self.hover = match (grab && !on_number, self.drag, self.pointer) {
             (true, None, Some(p)) => self.guides.hit(&self.screens[p.screen].key, p.local, HOVER_TOLERANCE),
             _ => None,
         };
-        self.placement = match (self.placing_axis(), self.hover, self.pointer, self.drag) {
+        self.placement = match (self.placing_axis().filter(|_| !on_number), self.hover, self.pointer, self.drag) {
             (Some(axis), None, Some(p), None) => {
                 let axis = if self.mods.shift { axis.flip() } else { axis };
                 let (pos, snapped) = self.snap(p, axis, region);
@@ -198,7 +209,7 @@ impl Ruler {
         }
     }
 
-    fn drag_to(&mut self, id: GuideId, region: Option<&Region>) {
+    pub(super) fn drag_to(&mut self, id: GuideId, region: Option<&Region>) {
         let Some(guide) = self.guides.get(id).cloned() else {
             self.drag = None;
             return;
@@ -220,14 +231,27 @@ impl Ruler {
             }
         }
         let (pos, _) = self.snap(p, guide.axis, region);
-        if self.guides.set_pos(id, pos) {
+        let mut changed = false;
+        if let Some(before) = self.input.labels_before.take() {
+            let shown = self.guides.labels();
+            self.guides.restore_labels(&before);
+            changed = self.guides.set_pos(id, pos);
+            self.label_at_click(p.screen, id, p.local);
+            changed |= self.guides.labels() != shown;
+            self.input.labels_before = Some(before);
+        } else {
+            changed |= self.guides.set_pos(id, pos);
+        }
+        if changed {
             self.touch();
         }
     }
 
     /// 结束拖动。只单击选中、没真正移动时不算修改。
     pub(super) fn end_drag(&mut self) {
+        self.end_gap_drag();
         self.input.drag_from = None;
+        self.input.labels_before = None;
         let moved = self.input.press.take().is_none();
         if self.drag.take().is_some() {
             if moved {
@@ -239,10 +263,20 @@ impl Ruler {
 
     /// Esc：拖动中的线回到按下时的位置，拖动开始时记的撤销点作废。返回是否在拖。
     pub(super) fn revert_guide_drag(&mut self) -> bool {
+        if self.revert_gap_drag() {
+            return true;
+        }
         let Some(id) = self.drag.take() else { return false };
         self.input.press = None;
+        let fresh = self.input.labels_before.take();
         if let Some((from, checkpoint)) = self.input.drag_from.take() {
+            if let Some(before) = &fresh {
+                self.guides.restore_labels(before);
+            }
             self.guides.set_pos(id, from);
+            if let Some(at) = self.guides.get(id).and_then(|g| g.gap_at).filter(|_| fresh.is_some()) {
+                self.guides.label_beside(id, at);
+            }
             if let Some(serial) = checkpoint {
                 self.discard_checkpoint(serial);
             }
@@ -253,7 +287,7 @@ impl Ruler {
 
     /// 鼠标正按着拖东西：线、框、图片、照片、标注或选区。
     pub(super) fn dragging(&self) -> bool {
-        self.drag.is_some()
+        self.guide_grabbed()
             || self.box_tool.start.is_some()
             || self.box_tool.edit.is_some()
             || self.design_load.drag.is_some()
@@ -290,6 +324,8 @@ impl Ruler {
         let line_grabbed = self.line_grabbed() && !self.picking;
         let placing = self.placing_axis().is_some();
         let option_places = self.option_places();
+        let grabbed = self.guide_grabbed();
+        let on_guide = self.hover.is_some() || self.gap_labels.hover.is_some();
         let on_own_window = self.input.on_own_window;
         for (index, screen) in self.screens.iter_mut().enumerate() {
             let here = pointer_screen == Some(index);
@@ -301,11 +337,9 @@ impl Ruler {
                     (false, _) => line_grabbed || (here && on_line),
                     (true, true) => true,
                     (true, false) if here && on_design => true,
-                    (true, false) if overlay_tool => self.drag.is_some() || (here && placing),
-                    // 指针工具：拖动中、按住 ⌥ 放线、或贴着线（按住 Ctrl 时点击照常交给下面的应用）
-                    (true, false) => {
-                        self.drag.is_some() || (here && (option_places || (self.hover.is_some() && !self.mods.ctrl)))
-                    }
+                    (true, false) if overlay_tool => grabbed || (here && placing),
+                    // 指针工具：拖动中、按住 ⌥ 放线、或贴着线、距离的数字（按住 Ctrl 时点击照常交给下面的应用）
+                    (true, false) => grabbed || (here && (option_places || (on_guide && !self.mods.ctrl))),
                 };
             if screen.click_through == !capture {
                 continue;
@@ -414,7 +448,9 @@ impl Ruler {
         self.refresh_targets(region.as_ref());
         log::debug!("按下 {local:?} 次数 {click_count} 工具 {:?} 悬停 {:?}", self.tool, self.hover);
         let double = click_count >= 2;
-        if let Some(id) = self.hover {
+        if self.press_gap_label(screen, local) {
+            // 拖数字，或松开时复制它
+        } else if let Some(id) = self.hover {
             self.press_guide(id, local, double);
         } else if self.editing() && self.tool == Tool::Overlay && self.placement.is_none() {
             // 双击关闭钉图；自己打开的设计稿文件不关，免得对齐到一半误触丢掉位置
@@ -482,13 +518,16 @@ impl Ruler {
             return;
         }
         self.checkpoint();
+        let labels = self.guides.labels();
         let id = self.guides.add(&key, p.axis, p.pos);
+        self.label_at_click(screen, id, local);
         log::info!("新参考线 {} {}={}", key, p.axis.label(), p.pos);
         self.mark_dirty();
         self.selected = Some(id);
         self.drag = Some(id);
         self.input.press = Some((local, false));
         self.input.drag_from = Some((p.pos, None));
+        self.input.labels_before = Some(labels);
     }
 
     /// 选中一条已有的线并准备拖它（真正移动时才记撤销点）。线和框同时只选中一个：方向键、⌫ 作用在哪个才明确。
@@ -502,6 +541,7 @@ impl Ruler {
 
     pub(super) fn mouse_up(&mut self) {
         self.line_release();
+        self.release_gap_label();
         self.end_drag();
         self.end_box_edit();
         self.finish_box();
@@ -527,6 +567,10 @@ impl Ruler {
         }
         if let Some(hit) = self.line_hit(screen, local) {
             self.line_right_click(hit);
+            return;
+        }
+        // 数字盖着的线、标注不能被误删
+        if self.gap_labels.hover.is_some() {
             return;
         }
         // 截图模式里按着 ⌥ 贴着线时才有 `hover`：和平时一样右键删线

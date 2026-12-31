@@ -7,6 +7,7 @@
 pub mod annotate;
 pub mod capture;
 pub mod clothesline;
+pub mod gaps;
 pub mod line;
 pub mod loupe;
 pub mod measure;
@@ -388,6 +389,10 @@ pub fn overlay_scene(r: &Ruler, index: usize) -> Scene {
     let (mut lines, mut labels) = (Vec::new(), Vec::new());
 
     let ink = guide_color(r);
+    // 线和线的距离位置固定、能按住拖：先占位，跟着光标的绕开它
+    let between = gaps::layout(r, index);
+    between.iter().for_each(|gap| placer.block(gap.rect));
+    gaps::push(r, index, between, (hair, Color::rgb(ink)), &mut lines, &mut labels);
     // 光标处正在放 / 拖的线
     let mut active: Option<(Axis, f32, bool)> = None;
     if let Some(p) = r.placement.filter(|p| p.screen == index && !quiet) {
@@ -451,7 +456,10 @@ pub fn overlay_scene(r: &Ruler, index: usize) -> Scene {
         let pos = guide.pos;
         let w = estimate_width(&text);
         let mut candidates = match guide.axis {
-            Axis::Vertical => vec![(pos + 4.0, top), (pos - 4.0 - w, top), (pos + 4.0, top + 22.0)],
+            Axis::Vertical => [(pos + 4.0, top), (pos - 4.0 - w, top)]
+                .into_iter()
+                .chain((1..5).map(|row| (pos + 4.0, top + 22.0 * row as f32)))
+                .collect(),
             Axis::Horizontal => vec![(8.0, pos + 3.0), (8.0, pos - 3.0 - LABEL_H), (width - 8.0 - w, pos + 3.0)],
         };
         if let Some(y) = under.filter(|_| guide.axis == Axis::Vertical) {
@@ -459,24 +467,6 @@ pub fn overlay_scene(r: &Ruler, index: usize) -> Scene {
         }
         let rect = placer.place_fixed(w, LABEL_H, &candidates);
         labels.push(label(rect, text, if selected { BLUE } else { neutral(r, index, rect) }));
-    }
-
-    // 相邻平行线间距
-    for axis in [Axis::Vertical, Axis::Horizontal] {
-        for (from, to) in r.guides.gaps(&screen.key, axis) {
-            let mid = (from + to) / 2.0;
-            let text = format!("{} {}", if axis == Axis::Vertical { "↔" } else { "↕" }, len(to - from));
-            let w = estimate_width(&text);
-            let mut candidates = match axis {
-                Axis::Vertical => vec![(mid - w / 2.0, top + 24.0), (mid - w / 2.0, top + 46.0)],
-                Axis::Horizontal => vec![(64.0, mid - LABEL_H / 2.0), (64.0, mid + 4.0)],
-            };
-            if let Some(y) = under.filter(|_| axis == Axis::Vertical) {
-                candidates.push((mid - w / 2.0, y + 24.0));
-            }
-            let rect = placer.place_fixed(w, LABEL_H, &candidates);
-            labels.push(label(rect, text, neutral(r, index, rect)));
-        }
     }
 
     // 选中的测量框（网格画在框内）描蓝边
@@ -598,6 +588,12 @@ fn cursor(r: &Ruler, index: usize, here: bool) -> Cursor {
             Axis::Vertical => Cursor::ResizeLeftRight,
             Axis::Horizontal => Cursor::ResizeUpDown,
         };
+    }
+    if here && r.gap_drag().is_some() {
+        return Cursor::ClosedHand;
+    }
+    if here && r.gap_hover().is_some() {
+        return Cursor::OpenHand;
     }
     if let Some(style) = line_cursor(r, index, here) {
         return style;
