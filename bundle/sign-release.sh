@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # release.yml 的 sign 任务：给 target/<目标>/release/ 里编好的两个应用签上发布证书，打成 DMG。
 # 结果都在 dist/release/：两个 DMG（文件名不带版本号，下载链接是 releases/latest/download/<文件名>）、
-# 没去掉函数名的程序（还原崩溃日志用，见 README.zh-CN.md「数据与日志」）。
+# 没去掉函数名的程序（还原崩溃日志用，见 docs/manual.zh-CN.md「数据与日志」）。
 set -euo pipefail
 cd "$(dirname "$0")/.."
 source bundle/release-signing.sh

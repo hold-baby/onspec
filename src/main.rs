@@ -107,7 +107,7 @@ fn log_panics() {
 
 /// 当前线程的调用栈。.app 里的程序去掉了函数名（见 bundle/make-app.sh），标准库的 `Backtrace` 每一层都只会写成
 /// `__mh_execute_header`，所以发布版改记每一层在程序里的偏移，事后用没去掉函数名的那份还原
-/// （做法见 README.zh-CN.md「数据与日志」）。
+/// （做法见 docs/manual.zh-CN.md「数据与日志」）。
 fn call_stack() -> String {
     if cfg!(debug_assertions) {
         return std::backtrace::Backtrace::force_capture().to_string();

@@ -79,7 +79,7 @@ Links from elsewhere: `#guides`, `#measure`, `#magnifier`, `#color`, `#grid`, `#
 ## Images
 
 
-- `assets/film-en.mp4` / `-zh.mp4` (1920 × 1200, H.264, 39 s, no sound, about 5.5 MB each) are recordings of the real app over a live web page, driven by a script; the pointer is drawn in afterwards. `assets/film-en-tall.mp4` / `-zh-tall.mp4` (864 × 1080, about 4 MB each) are the same recordings framed closer for phones. The `.webp` files of the same names are their posters. Retake them when the toolbar or labels change, and update `data-from` in both pages.
+- `assets/film-en.mp4` / `-zh.mp4` (1920 × 1200, H.264, 39 s, no sound, about 5.5 MB each) are recordings of the real app over a live web page, driven by a script; the pointer is drawn in afterwards. `assets/film-en-tall.mp4` / `-zh-tall.mp4` (864 × 1080, about 4 MB each) are the same recordings framed closer for phones. The `.webp` files of the same names are their posters. Retake them when the toolbar or labels change, and update `data-from` in both pages. The images in `docs/images/`, used by the two README files in the root, are cut from the same recordings; cut them again too.
 - `assets/settings-shortcuts-en.png` / `-zh.png` are real captures of Settings ▸ Shortcuts (780 × 620, saved at 2×). Retake them when that page changes.
 - `assets/og.png` (English pages) and `assets/og-zh.png` (Chinese pages), 1200 × 630 each, are the link preview images, rendered from the `.svg` files of the same names. Those place `assets/pane-{en,zh}.webp` under the headline and redraw the three red guides thicker, so they survive in a small preview. Render both again when the headline or the glass changes:
 
