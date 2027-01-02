@@ -39,6 +39,7 @@ main > :last-child { padding-bottom: clamp(80px, 14vh, 170px); }
 .get .slab-head p { margin: 0; color: var(--fg-muted); font-size: .94rem; }
 .get-line { grid-column: 1 / -1; min-width: 0; padding: clamp(28px, 4vw, 72px) clamp(22px, 3.2vw, 60px); }
 .get-line .install code { font-size: clamp(1rem, 1.5vw, 1.5rem); }
+.get-line .or { margin: clamp(20px, 2.4vw, 36px) 0 10px; color: var(--fg-muted); font-size: .94rem; }
 .slab-foot { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; border-top: 1px solid var(--hair); scroll-margin-top: 120px; }
 .slab-foot > div { display: flex; gap: 16px 24px; align-items: center; justify-content: space-between; padding: clamp(20px, 2vw, 34px) clamp(22px, 3.2vw, 60px); }
 .slab-foot > div + div { border-left: 1px solid var(--hair); }

@@ -35,11 +35,17 @@ curl -fsSL https://hold-baby.github.io/onspec/install.sh | bash
 
 它下载这台 Mac 的芯片对应的最新版本，把 Onspec 装进「应用程序」并打开（[脚本内容](website/install.sh)）。需要 macOS 14+。
 
+也可以用 Homebrew 安装（[cask 内容](https://github.com/hold-baby/homebrew-tap/blob/main/Casks/onspec.rb)），装完从「应用程序」打开 Onspec：
+
+```bash
+brew install --cask hold-baby/tap/onspec
+```
+
 之后按提示在 系统设置 ▸ 隐私与安全性 ▸ 屏幕录制（macOS 15 叫「屏幕与系统录音」）里打开 Onspec。
 
-**升级**：有新版时 Onspec 会弹提示，点菜单栏图标 › 更新到 Onspec x.y.z，它会自己下载、校验、替换并重新打开；0.1.3 之前的版本，或者自动更新不成时，再跑一次同一行命令即可。参考线和设置都保留（设置里可以关掉自动检查更新）。升级会保留屏幕录制授权；只有从 0.1.3 及更早的版本升上来时要重新授权一次（那些版本没有固定签名），Onspec 会打开欢迎窗带你去。用命令升级后没反应时，在系统设置里删掉 Onspec 再重新允许。
+**升级**：有新版时 Onspec 会弹提示，点菜单栏图标 › 更新到 Onspec x.y.z，它会自己下载、校验、替换并重新打开；0.1.3 之前的版本，或者自动更新不成时，再跑一次第一条命令即可。参考线和设置都保留（设置里可以关掉自动检查更新）。升级会保留屏幕录制授权；只有从 0.1.3 及更早的版本升上来时要重新授权一次（那些版本没有固定签名），Onspec 会打开欢迎窗带你去。用命令升级后没反应时，在系统设置里删掉 Onspec 再重新允许。
 
-选项写在 `bash` 前面：`ONSPEC_VERSION=0.1.0` 装指定版本，`ONSPEC_INSTALL_DIR=~/Applications` 装到别处。
+第一条命令可以带选项，写在 `bash` 前面：`ONSPEC_VERSION=0.1.0` 装指定版本，`ONSPEC_INSTALL_DIR=~/Applications` 装到别处。
 
 ### 不用终端
 

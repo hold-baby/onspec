@@ -56,7 +56,7 @@
     <section class="get" aria-label="Download Onspec">
       <div class="slab">
         <div class="slab-head"><h2>Install from Terminal</h2><p>Run it again to update. <a href="install.sh">Read the script</a></p></div>
-        <div class="get-line"><div class="install"><code tabindex="0">curl -fsSL https://hold-baby.github.io/onspec/install.sh | bash</code><button type="button" data-copy="curl -fsSL https://hold-baby.github.io/onspec/install.sh | bash" data-done="Copied">Copy</button></div></div>
+        <div class="get-line"><div class="install"><code tabindex="0">curl -fsSL https://hold-baby.github.io/onspec/install.sh | bash</code><button type="button" data-copy="curl -fsSL https://hold-baby.github.io/onspec/install.sh | bash" data-done="Copied">Copy</button></div><p class="or">Or with Homebrew</p><div class="command"><code tabindex="0">brew install --cask hold-baby/tap/onspec</code><button type="button" data-copy="brew install --cask hold-baby/tap/onspec" data-done="Copied">Copy</button></div></div>
         <div class="slab-foot" id="dmg" data-chips>
           <div data-chip="arm">
             <div><h3>Apple silicon <span class="here" hidden>This Mac</span></h3><p>DMG, about 4 MB</p></div>
@@ -75,7 +75,7 @@
       <div class="asks">
         <details id="first-open"><summary><strong>Opening a DMG install the first time</strong></summary><p>Onspec has no Apple Developer ID signature, so macOS blocks the first launch of each version you install from a DMG. The Terminal line avoids this.</p><p><strong>macOS 15 or later:</strong> open System Settings ▸ Privacy &amp; Security and click <strong>Open Anyway</strong>.<br><strong>macOS 14:</strong> right-click Onspec in Applications and choose <strong>Open</strong>.</p></details>
         <details id="permission"><summary><strong>Allowing Screen Recording</strong></summary><p>Onspec needs this one permission to read the pixels it measures. Nothing it reads leaves your Mac.</p><p>If the magnifier stays off after an update, remove Onspec from System Settings ▸ Privacy &amp; Security ▸ Screen Recording with the − button, then allow it again.</p></details>
-        <details id="uninstall"><summary><strong>Uninstalling</strong></summary><p>Turn off Open at Login in Settings, quit Onspec and move it to the Trash. To remove its data too, delete <code>~/Library/Application Support/Onspec</code>, <code>~/Library/Logs/Onspec.log</code> and <code>~/Library/Logs/Onspec.log.1</code>.</p></details>
+        <details id="uninstall"><summary><strong>Uninstalling</strong></summary><p>Turn off Open at Login in Settings, quit Onspec and move it to the Trash. If you installed it with Homebrew, run <code>brew uninstall --cask onspec</code> instead of moving it. To remove its data too, delete <code>~/Library/Application Support/Onspec</code>, <code>~/Library/Logs/Onspec.log</code> and <code>~/Library/Logs/Onspec.log.1</code>.</p></details>
         <details id="source"><summary><strong>Building from source</strong></summary><p>Needs Rust and the Xcode Command Line Tools.</p><p class="command"><code>git clone https://github.com/hold-baby/onspec &amp;&amp; cd onspec &amp;&amp; make install</code><button type="button" data-copy="git clone https://github.com/hold-baby/onspec &amp;&amp; cd onspec &amp;&amp; make install" data-done="Copied">Copy</button></p></details>
       </div>
     </section>

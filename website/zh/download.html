@@ -56,7 +56,7 @@
     <section class="get" aria-label="下载 Onspec">
       <div class="slab">
         <div class="slab-head"><h2>用终端安装</h2><p>升级也是这一行。<a href="../install.sh">查看脚本</a></p></div>
-        <div class="get-line"><div class="install"><code tabindex="0">curl -fsSL https://hold-baby.github.io/onspec/install.sh | bash</code><button type="button" data-copy="curl -fsSL https://hold-baby.github.io/onspec/install.sh | bash" data-done="已复制">复制</button></div></div>
+        <div class="get-line"><div class="install"><code tabindex="0">curl -fsSL https://hold-baby.github.io/onspec/install.sh | bash</code><button type="button" data-copy="curl -fsSL https://hold-baby.github.io/onspec/install.sh | bash" data-done="已复制">复制</button></div><p class="or">或者用 Homebrew</p><div class="command"><code tabindex="0">brew install --cask hold-baby/tap/onspec</code><button type="button" data-copy="brew install --cask hold-baby/tap/onspec" data-done="已复制">复制</button></div></div>
         <div class="slab-foot" id="dmg" data-chips>
           <div data-chip="arm">
             <div><h3>Apple 芯片 <span class="here" hidden>这台 Mac</span></h3><p>DMG，约 4 MB</p></div>
@@ -75,7 +75,7 @@
       <div class="asks">
         <details id="first-open"><summary><strong>用 DMG 安装后第一次打开</strong></summary><p>Onspec 没有 Apple 开发者 ID 签名，用 DMG 每装一个版本，macOS 都会拦下第一次打开。用终端安装不会遇到。</p><p><strong>macOS 15 及以上：</strong>打开「系统设置 ▸ 隐私与安全性」，点<strong>「仍要打开」</strong>。<br><strong>macOS 14：</strong>在「应用程序」里右键 Onspec，选<strong>「打开」</strong>。</p></details>
         <details id="permission"><summary><strong>允许屏幕录制</strong></summary><p>Onspec 只要这一项权限，用来读取要测量的像素。读到的内容不会离开你的 Mac。</p><p>升级后放大镜没反应时，在「系统设置 ▸ 隐私与安全性 ▸ 屏幕录制」里用 − 按钮移除 Onspec，再重新允许。</p></details>
-        <details id="uninstall"><summary><strong>卸载</strong></summary><p>先在设置里关掉开机启动，再退出 Onspec，把它移到废纸篓。想连数据一起清掉，就删除 <code>~/Library/Application Support/Onspec</code>、<code>~/Library/Logs/Onspec.log</code> 和 <code>~/Library/Logs/Onspec.log.1</code>。</p></details>
+        <details id="uninstall"><summary><strong>卸载</strong></summary><p>先在设置里关掉开机启动，再退出 Onspec，把它移到废纸篓。用 Homebrew 装的，改为运行 <code>brew uninstall --cask onspec</code>。想连数据一起清掉，就删除 <code>~/Library/Application Support/Onspec</code>、<code>~/Library/Logs/Onspec.log</code> 和 <code>~/Library/Logs/Onspec.log.1</code>。</p></details>
         <details id="source"><summary><strong>从源码构建</strong></summary><p>需要 Rust 和 Xcode 命令行工具。</p><p class="command"><code>git clone https://github.com/hold-baby/onspec &amp;&amp; cd onspec &amp;&amp; make install</code><button type="button" data-copy="git clone https://github.com/hold-baby/onspec &amp;&amp; cd onspec &amp;&amp; make install" data-done="已复制">复制</button></p></details>
       </div>
     </section>

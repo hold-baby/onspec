@@ -33,7 +33,7 @@ Addresses carry no `.html`: link to `download`, `zh/support`, `./` for the home 
 | English | Chinese | Contents |
 |---|---|---|
 | `index.html` | `zh/index.html` | A sheet of glass lands on a running page, finds a button 2 px out and comes apart into five tools you can try; a recording of the app; four numbers; 12 features vs xScope 4 / PixelSnap 2, one row each with details, and the shortcut list; FAQ; download |
-| `download.html` | `zh/download.html` | The install line and the two DMGs on one sheet of glass; under it, folded away: first open of a DMG install, permission, uninstall, build from source |
+| `download.html` | `zh/download.html` | The install line, the Homebrew command (its cask lives in [hold-baby/homebrew-tap](https://github.com/hold-baby/homebrew-tap) and follows `appcast.json` by itself) and the two DMGs on one sheet of glass; under it, folded away: first open of a DMG install, permission, uninstall, build from source |
 | `changelog.html` | `zh/changelog.html` | User-facing release notes; the release workflow takes each release's GitHub notes from here (anchor `id="v0-1-0"` style) |
 | `privacy.html` | `zh/privacy.html` | Privacy policy |
 | `support.html` | `zh/support.html` | GitHub Issues, diagnostics export, troubleshooting FAQ |
