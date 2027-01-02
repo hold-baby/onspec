@@ -23,7 +23,7 @@ Onspec 是给前端和 UI 设计师用的菜单栏应用。它在屏幕上盖一
 | <img src="docs/images/measure-zh.webp" alt="从光标到四周最近边缘的实时距离" width="100%"> | <img src="docs/images/mockup-zh.webp" alt="差异模式：画面全黑，只有位置不对的按钮亮着" width="100%"> | <img src="docs/images/capture-zh.webp" alt="截下的卡片上用红框圈出价格，下面是标注工具条" width="100%"> |
 | 指到哪里，就显示离最近的边有多远 | 把设计稿盖上去，一样的地方变黑，不一样的亮出来 | 截下一个元素，画上标注，复制、保存或钉在屏幕上 |
 
-在找 PixelSnap 或 xScope 的免费替代？[看它们的对比](https://hold-baby.github.io/onspec/zh/#compare)。
+在找 PixelSnap 或 xScope 的免费替代？看 Onspec 和 [PixelSnap](https://hold-baby.github.io/onspec/zh/pixelsnap-alternative)、[xScope](https://hold-baby.github.io/onspec/zh/xscope-alternative) 的对比。
 
 ## 安装
 

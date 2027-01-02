@@ -37,6 +37,7 @@ Addresses carry no `.html`: link to `download`, `zh/support`, `./` for the home 
 | `changelog.html` | `zh/changelog.html` | User-facing release notes; the release workflow takes each release's GitHub notes from here (anchor `id="v0-1-0"` style) |
 | `privacy.html` | `zh/privacy.html` | Privacy policy |
 | `support.html` | `zh/support.html` | GitHub Issues, diagnostics export, troubleshooting FAQ |
+| `pixelsnap-alternative.html`, `xscope-alternative.html` | the same names in `zh/` | Onspec next to one other app, for people searching for a free alternative: a table, when the other app is the better choice, and the same jobs in Onspec. Facts come from their sites; check them again and update the date under the table when either app or Onspec changes |
 | `404.html` | (same file) | Not-found page; GitHub Pages serves it for any unknown path. In English, or in Chinese under `/zh/` |
 
 The license is Apache-2.0; the footer links to `LICENSE` in the repository instead of a terms page.
@@ -53,7 +54,7 @@ After those, the home page loads `assets/pane.css`; all other pages load `assets
 
 Without JavaScript these are simply absent and everything stays readable.
 
-The tools in the header are, in order: language, theme, and the GitHub mark, which links to the repository. The header and footer are repeated in every page (no templating). When changing navigation, update all 10 files (`404.html` has neither) and re-run the link checker. Keep each English page and its `zh/` twin paragraph for paragraph in step.
+The tools in the header are, in order: language, theme, and the GitHub mark, which links to the repository. The header and footer are repeated in every page (no templating). When changing navigation, update all 14 files (`404.html` has neither) and re-run the link checker. Keep each English page and its `zh/` twin paragraph for paragraph in step.
 
 English is the site's own language and the default (`x-default`); Chinese is one translation of it. A page shows no other language, except in the list behind the globe in the header, where English comes first and each language goes by its own name. Another translation gets its own folder, a line in that list on every page, and its `hreflang` links here and in `sitemap.xml`.
 

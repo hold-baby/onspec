@@ -60,4 +60,28 @@
     <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://hold-baby.github.io/onspec/zh/support"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://hold-baby.github.io/onspec/support"/>
   </url>
+  <url>
+    <loc>https://hold-baby.github.io/onspec/pixelsnap-alternative</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://hold-baby.github.io/onspec/pixelsnap-alternative"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://hold-baby.github.io/onspec/zh/pixelsnap-alternative"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://hold-baby.github.io/onspec/pixelsnap-alternative"/>
+  </url>
+  <url>
+    <loc>https://hold-baby.github.io/onspec/zh/pixelsnap-alternative</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://hold-baby.github.io/onspec/pixelsnap-alternative"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://hold-baby.github.io/onspec/zh/pixelsnap-alternative"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://hold-baby.github.io/onspec/pixelsnap-alternative"/>
+  </url>
+  <url>
+    <loc>https://hold-baby.github.io/onspec/xscope-alternative</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://hold-baby.github.io/onspec/xscope-alternative"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://hold-baby.github.io/onspec/zh/xscope-alternative"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://hold-baby.github.io/onspec/xscope-alternative"/>
+  </url>
+  <url>
+    <loc>https://hold-baby.github.io/onspec/zh/xscope-alternative</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://hold-baby.github.io/onspec/xscope-alternative"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://hold-baby.github.io/onspec/zh/xscope-alternative"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://hold-baby.github.io/onspec/xscope-alternative"/>
+  </url>
 </urlset>

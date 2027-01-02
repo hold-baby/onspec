@@ -23,7 +23,7 @@ Onspec is a menu-bar app for front-end developers and UI designers. It lays a tr
 | <img src="docs/images/measure-en.webp" alt="Live distances in points from the pointer to the nearest edges" width="100%"> | <img src="docs/images/mockup-en.webp" alt="Difference mode: everything is black except a button that is out of place" width="100%"> | <img src="docs/images/capture-en.webp" alt="A captured card with a red box drawn around the price and the annotation toolbar" width="100%"> |
 | Point anywhere to see the distance to the nearest edges | Lay the design on top; what matches goes black, what doesn't lights up | Grab an element, draw on it, then copy, save or pin it |
 
-Looking for a free alternative to PixelSnap or xScope? [See how they compare](https://hold-baby.github.io/onspec/#compare).
+Looking for a free alternative to PixelSnap or xScope? See how Onspec compares with [PixelSnap](https://hold-baby.github.io/onspec/pixelsnap-alternative) and [xScope](https://hold-baby.github.io/onspec/xscope-alternative).
 
 ## Install
 
